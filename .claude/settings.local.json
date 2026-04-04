@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -m src.web)",
+      "Bash(curl -s http://localhost:8000)"
+    ]
+  }
+}

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Trip Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    .spinner { animation: spin 1s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .prose h2 { font-size: 1.25rem; font-weight: 700; margin-top: 1.5rem; margin-bottom: 0.5rem; color: #1e40af; }
+    .prose h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1rem; margin-bottom: 0.25rem; color: #1d4ed8; }
+    .prose ul { list-style: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+    .prose li { margin: 0.2rem 0; }
+    .prose strong { font-weight: 600; }
+    .prose p { margin: 0.5rem 0; line-height: 1.6; }
+    .cursor::after { content: "▋"; animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-blue-700 text-white shadow-lg">
+    <div class="max-w-3xl mx-auto px-4 py-5">
+      <h1 class="text-2xl font-bold tracking-tight">🌍 AI Trip Planner</h1>
+      <p class="text-blue-200 text-sm mt-0.5">Powered by Gemini AI + Google Maps — multi-agent itinerary system</p>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+
+    <!-- Form card -->
+    <div id="form-card" class="bg-white rounded-2xl shadow-md p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-5">Plan Your Trip</h2>
+      <form id="trip-form" class="space-y-4">
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Starting Point</label>
+          <input name="starting_point" type="text" required placeholder="e.g. Seattle, WA"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Destinations <span class="text-gray-400 font-normal">(comma-separated)</span></label>
+          <input name="destinations" type="text" required placeholder="e.g. Mt Rainier, Olympic National Park, North Cascades"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+            <input name="start_date" type="date" required
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+            <input name="end_date" type="date" required
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Travelers</label>
+            <input name="num_travelers" type="number" min="1" value="1"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <select name="traveler_type"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="solo">Solo</option>
+              <option value="family">Family</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Min Hotel Budget/Night <span class="text-gray-400 font-normal">(USD, optional)</span></label>
+            <input name="budget_min" type="number" placeholder="e.g. 80"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Max Hotel Budget/Night <span class="text-gray-400 font-normal">(USD, optional)</span></label>
+            <input name="budget_max" type="number" placeholder="e.g. 200"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Dietary Preferences <span class="text-gray-400 font-normal">(optional, comma-separated)</span></label>
+          <input name="dietary" type="text" placeholder="e.g. vegan, gluten-free"
+            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <button type="submit" id="submit-btn"
+          class="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold py-3 rounded-xl transition-colors text-sm shadow-sm">
+          ✈️ Plan My Trip
+        </button>
+      </form>
+    </div>
+
+    <!-- Progress card (hidden initially) -->
+    <div id="progress-card" class="hidden bg-white rounded-2xl shadow-md p-6">
+      <h2 class="text-lg font-semibold text-gray-800 mb-4">🤖 Planning your trip...</h2>
+      <div class="space-y-3 text-sm text-gray-600">
+        <div class="flex items-center gap-2">
+          <span id="s-itinerary" class="spinner text-blue-500">⟳</span>
+          <span>Itinerary Planner — Google Maps Directions + Gemini</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="s-hotels" class="spinner text-blue-500">⟳</span>
+          <span>Hotel Agent — Google Places + Gemini</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="s-rentals" class="spinner text-blue-500">⟳</span>
+          <span>Car Rental Agent — Google Places + Gemini</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="s-restaurants" class="spinner text-blue-500">⟳</span>
+          <span>Restaurant Agent — Google Places + Gemini</span>
+        </div>
+      </div>
+      <div id="status-msg" class="mt-4 text-xs text-gray-400"></div>
+    </div>
+
+    <!-- Result card (hidden initially) -->
+    <div id="result-card" class="hidden bg-white rounded-2xl shadow-md p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-800">✨ Your Trip Plan</h2>
+        <button onclick="resetForm()" class="text-sm text-blue-600 hover:underline">Plan another trip</button>
+      </div>
+      <div id="result-content" class="prose text-gray-800 text-sm leading-relaxed cursor"></div>
+    </div>
+
+  </main>
+
+  <script>
+    const form = document.getElementById('trip-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const progressCard = document.getElementById('progress-card');
+    const resultCard = document.getElementById('result-card');
+    const resultContent = document.getElementById('result-content');
+    const statusMsg = document.getElementById('status-msg');
+    let rawText = '';
+
+    function setAgentsDone() {
+      ['s-itinerary','s-hotels','s-rentals','s-restaurants'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('spinner');
+        el.textContent = '✅';
+      });
+    }
+
+    function resetForm() {
+      rawText = '';
+      resultCard.classList.add('hidden');
+      progressCard.classList.add('hidden');
+      document.getElementById('form-card').classList.remove('hidden');
+      submitBtn.disabled = false;
+      submitBtn.textContent = '✈️ Plan My Trip';
+      resultContent.innerHTML = '';
+      resultContent.classList.add('cursor');
+      ['s-itinerary','s-hotels','s-rentals','s-restaurants'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('spinner');
+        el.textContent = '⟳';
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+
+      const body = {
+        starting_point: data.starting_point.trim(),
+        destinations: data.destinations.split(',').map(s => s.trim()).filter(Boolean),
+        start_date: data.start_date,
+        end_date: data.end_date,
+        num_travelers: parseInt(data.num_travelers) || 1,
+        traveler_type: data.traveler_type,
+        budget_min_per_night: data.budget_min ? parseInt(data.budget_min) : null,
+        budget_max_per_night: data.budget_max ? parseInt(data.budget_max) : null,
+        dietary_preferences: data.dietary ? data.dietary.split(',').map(s => s.trim()).filter(Boolean) : [],
+      };
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Planning...';
+      document.getElementById('form-card').classList.add('hidden');
+      progressCard.classList.remove('hidden');
+
+      try {
+        const response = await fetch('/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            let event;
+            try { event = JSON.parse(line.slice(6)); } catch { continue; }
+
+            if (event.type === 'progress') {
+              statusMsg.textContent = event.message;
+            } else if (event.type === 'agents_done') {
+              setAgentsDone();
+              statusMsg.textContent = event.message;
+              progressCard.classList.add('hidden');
+              resultCard.classList.remove('hidden');
+              rawText = '';
+            } else if (event.type === 'chunk') {
+              rawText += event.text;
+              resultContent.innerHTML = marked.parse(rawText);
+            } else if (event.type === 'error') {
+              statusMsg.textContent = '❌ ' + event.message;
+              progressCard.classList.remove('hidden');
+            } else if (event.type === 'done') {
+              resultContent.classList.remove('cursor');
+            }
+          }
+        }
+      } catch (err) {
+        statusMsg.textContent = '❌ Network error: ' + err.message;
+        progressCard.classList.remove('hidden');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✈️ Plan My Trip';
+      }
+    });
+  </script>
+</body>
+</html>
