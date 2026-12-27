@@ -288,6 +288,11 @@
               const btn = document.getElementById('tab-btn-' + event.section);
               btn.classList.remove('loading');
               btn.classList.add('done');
+            } else if (event.type === 'section_error') {
+              document.getElementById('tab-btn-' + event.section).classList.remove('loading');
+              const note = document.createElement('p');
+              note.textContent = '⚠️ ' + event.message;
+              document.getElementById('tab-' + event.section).appendChild(note);
             } else if (event.type === 'error') {
               statusMsg.textContent = '❌ ' + event.message;
               progressCard.classList.remove('hidden');

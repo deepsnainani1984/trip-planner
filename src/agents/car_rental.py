@@ -1,7 +1,8 @@
-import json
 import asyncio
 from google import genai
 import googlemaps
+
+from .llm import generate_json
 
 SYSTEM_PROMPT = """You are a car rental expert. Given real car rental location data from Google Places,
 recommend the best options from reputable providers matching traveler needs.
@@ -64,14 +65,4 @@ Return ONLY a JSON object:
     "pickup_tips": "Practical tips for renting in {pickup_location}"
 }}"""
 
-    response = await client.aio.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-    )
-    text = response.text.strip()
-    if text.startswith("```"):
-        text = text.split("```")[1]
-        if text.startswith("json"):
-            text = text[4:]
-        text = text.strip()
-    return json.loads(text)
+    return await generate_json(client, SYSTEM_PROMPT, prompt, required_key="recommendations")

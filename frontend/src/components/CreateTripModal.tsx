@@ -54,7 +54,8 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
     const trip: Trip = {
       id: Date.now(),
       name: tripName.trim(),
-      destination: destinations.map((d) => d.label).join(', '),
+      destination: destinations.map((d) => d.label).join(' • '),
+      destinations: destinations.map((d) => d.label),
       startingPoint: startingPoint.trim(),
       startDate,
       endDate,

@@ -12,7 +12,8 @@ import { StructuredRestaurants } from './components/DraggableRestaurants';
 export type Trip = {
   id: number;
   name: string;
-  destination: string;
+  destination: string; // display label
+  destinations?: string[]; // one entry per stop; missing on trips saved by older versions
   startingPoint?: string;
   startDate: string;
   endDate: string;
@@ -27,6 +28,7 @@ export type Trip = {
   car_rental?: string;
   restaurants?: string;
   generating?: boolean;
+  sectionErrors?: Record<string, string>; // section id → why it is missing
   // Structured JSON for interactive UI
   structuredItinerary?: StructuredItinerary;
   structuredRestaurants?: StructuredRestaurants;

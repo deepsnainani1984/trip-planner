@@ -1,5 +1,6 @@
 import json
 import asyncio
+import logging
 import os
 from typing import AsyncGenerator
 from google import genai
@@ -10,6 +11,8 @@ from .agents.itinerary import plan_itinerary
 from .agents.hotel import search_hotels
 from .agents.car_rental import search_car_rentals
 from .agents.restaurant import recommend_restaurants
+
+logger = logging.getLogger(__name__)
 
 SYNTHESIS_SYSTEM = """You are an expert travel planning orchestrator presenting a comprehensive trip plan.
 Synthesize the data from all specialized agents into a clear, personalized, actionable itinerary.
@@ -23,6 +26,15 @@ Structure your response as:
 6. 3-5 practical tips specific to this trip
 
 Use markdown formatting with headers (##), bullet points, and bold text. Be warm, specific, and helpful."""
+
+
+def _section_error(section_id: str) -> dict:
+    label = section_id.replace("_", " ")
+    return {
+        "type": "section_error",
+        "section": section_id,
+        "message": f"The {label} section could not be completed.",
+    }
 
 
 async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, None]:
@@ -44,7 +56,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
     yield {"type": "progress", "message": "Dispatching 4 specialized agents in parallel..."}
 
     try:
-        itinerary_result, hotel_result, rental_result, restaurant_result = await asyncio.gather(
+        results = await asyncio.gather(
             plan_itinerary(
                 gmaps, client,
                 starting_point=request.starting_point,
@@ -76,12 +88,35 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
                 dietary_preferences=request.dietary_preferences,
                 traveler_type=request.traveler_type,
             ),
+            return_exceptions=True,
         )
-    except Exception as e:
-        yield {"type": "error", "message": str(e)}
+    except Exception:
+        logger.exception("Could not start the agents")
+        yield {"type": "error", "message": "Could not start planning. Please try again."}
         return
 
-    yield {"type": "agents_done", "message": "All agents complete. Synthesizing with Gemini..."}
+    # One failed agent must not sink the others: keep what worked.
+    failed: set[str] = set()
+    data: dict[str, dict | None] = {}
+    for section_id, result in zip(("itinerary", "hotels", "car_rental", "restaurants"), results):
+        if isinstance(result, BaseException):
+            logger.error("Agent %s failed", section_id, exc_info=result)
+            failed.add(section_id)
+            data[section_id] = None
+        else:
+            data[section_id] = result
+
+    # A trip plan is meaningless without its itinerary, so that one is fatal.
+    if "itinerary" in failed:
+        yield {"type": "error", "message": "The itinerary could not be generated. Please try again."}
+        return
+
+    itinerary_result = data["itinerary"]
+    hotel_result = data["hotels"]
+    rental_result = data["car_rental"]
+    restaurant_result = data["restaurants"]
+
+    yield {"type": "agents_done", "message": "Agents finished. Writing up your plan..."}
 
     # Emit raw structured JSON for interactive UI (itinerary + restaurants)
     yield {
@@ -92,7 +127,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
 
     trip_context = f"""The user's trip:
 - Starting point: {request.starting_point}
-- Destinations: {', '.join(request.destinations)}
+- Destinations: {'; '.join(request.destinations)}
 - Dates: {request.start_date} to {request.end_date}
 - Travelers: {request.num_travelers} ({request.traveler_type}){budget_info}{dietary_info}"""
 
@@ -144,6 +179,9 @@ Use markdown with ## destination headings.""",
     ]
 
     for section_id, prompt in sections:
+        if section_id in failed:
+            yield _section_error(section_id)
+            continue
         yield {"type": "section_start", "section": section_id}
         try:
             stream = await client.aio.models.generate_content_stream(
@@ -154,9 +192,10 @@ Use markdown with ## destination headings.""",
             async for chunk in stream:
                 if chunk.text:
                     yield {"type": "chunk", "section": section_id, "text": chunk.text}
-        except Exception as e:
-            yield {"type": "error", "message": f"Error in {section_id}: {e}"}
-            return
+        except Exception:
+            logger.exception("Writing section %s failed", section_id)
+            yield _section_error(section_id)
+            continue
         yield {"type": "section_done", "section": section_id}
 
     yield {"type": "done"}
@@ -192,6 +231,8 @@ async def run_orchestrator(request: TripRequest) -> None:
             print(event["text"], end="", flush=True)
         elif event["type"] == "section_done":
             print()
+        elif event["type"] == "section_error":
+            console.print(f"\n[yellow]{event['message']}[/yellow]")
         elif event["type"] == "error":
             console.print(f"[red]Error: {event['message']}[/red]")
         elif event["type"] == "done":

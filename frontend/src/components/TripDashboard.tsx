@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Map, Users, Loader2, CheckCircle2, Share2 } from 'lucide-react';
+import { Map, Users, Loader2, CheckCircle2, Share2, AlertTriangle } from 'lucide-react';
 import { Trip } from '../App';
 import { DraggableItinerary, StructuredItinerary, ActivityTag } from './DraggableItinerary';
 import { DraggableRestaurants, StructuredRestaurants } from './DraggableRestaurants';
@@ -13,7 +13,7 @@ interface TripDashboardProps {
 }
 
 type Section = 'itinerary' | 'hotels' | 'car_rental' | 'restaurants';
-type SectionStatus = 'pending' | 'loading' | 'done';
+type SectionStatus = 'pending' | 'loading' | 'done' | 'error';
 
 const SECTIONS: { id: Section; label: string; emoji: string }[] = [
   { id: 'itinerary', label: 'Itinerary', emoji: '🗺️' },
@@ -45,6 +45,16 @@ function renderMarkdown(text: string): string {
     .replace(/^(?!<[hul])(.+)$/gm, '<p>$1</p>');
 }
 
+function SectionPlaceholder({ error, waiting }: { error?: string; waiting: string }) {
+  if (!error) return <p className="text-gray-400 text-sm animate-pulse">{waiting}</p>;
+  return (
+    <p role="alert" className="flex items-center gap-2 text-sm text-amber-700">
+      <AlertTriangle size={16} className="flex-shrink-0" />
+      {error}
+    </p>
+  );
+}
+
 export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
   const clientId = getClientId();
   const [activeTab, setActiveTab] = useState<Section>('itinerary');
@@ -55,11 +65,12 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
     restaurants: trip.restaurants || '',
   });
   const [statuses, setStatuses] = useState<Record<Section, SectionStatus>>({
-    itinerary: trip.itinerary ? 'done' : 'pending',
-    hotels: trip.hotels ? 'done' : 'pending',
-    car_rental: trip.car_rental ? 'done' : 'pending',
-    restaurants: trip.restaurants ? 'done' : 'pending',
+    itinerary: trip.itinerary ? 'done' : trip.sectionErrors?.itinerary ? 'error' : 'pending',
+    hotels: trip.hotels ? 'done' : trip.sectionErrors?.hotels ? 'error' : 'pending',
+    car_rental: trip.car_rental ? 'done' : trip.sectionErrors?.car_rental ? 'error' : 'pending',
+    restaurants: trip.restaurants ? 'done' : trip.sectionErrors?.restaurants ? 'error' : 'pending',
   });
+  const [sectionErrors, setSectionErrors] = useState<Record<string, string>>(trip.sectionErrors || {});
   const [statusMsg, setStatusMsg] = useState('');
   const [agentsDone, setAgentsDone] = useState(!trip.generating);
   const [showSharePanel, setShowSharePanel] = useState(false);
@@ -207,8 +218,9 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
   }, [trip.id]);
 
   const startStreaming = async () => {
-    const startingPoint = trip.startingPoint || trip.destination.split(',')[0];
-    const destinations = trip.destination.split(',').map((s) => s.trim()).filter(Boolean);
+    // Place names contain commas ("Paris, France"), so never split the label.
+    const destinations = trip.destinations?.length ? trip.destinations : [trip.destination];
+    const startingPoint = trip.startingPoint || destinations[0];
 
     const body = {
       starting_point: startingPoint,
@@ -229,10 +241,14 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
         body: JSON.stringify(body),
       });
 
+      if (!response.ok) throw new Error(`The server returned an error (${response.status}).`);
+
       const reader = response.body!.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       const updatedContent: Record<Section, string> = { ...content };
+      const errors: Record<string, string> = {};
+      let finished = false;
       let structuredItinerary: StructuredItinerary | undefined;
       let structuredRestaurants: StructuredRestaurants | undefined;
 
@@ -255,8 +271,8 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
             setAgentsDone(true);
             setStatusMsg(event.message || 'Agents done!');
           } else if (event.type === 'structured_data') {
-            structuredItinerary = event.itinerary as StructuredItinerary;
-            structuredRestaurants = event.restaurants as StructuredRestaurants;
+            structuredItinerary = (event.itinerary ?? undefined) as StructuredItinerary | undefined;
+            structuredRestaurants = (event.restaurants ?? undefined) as StructuredRestaurants | undefined;
           } else if (event.type === 'section_start') {
             const sec = event.section as Section;
             setStatuses((s) => ({ ...s, [sec]: 'loading' }));
@@ -268,11 +284,30 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
           } else if (event.type === 'section_done') {
             const sec = event.section as Section;
             setStatuses((s) => ({ ...s, [sec]: 'done' }));
+          } else if (event.type === 'section_error') {
+            const sec = event.section as Section;
+            // The interactive view only needs the structured data, so a failed write-up is harmless there.
+            const hasStructured =
+              (sec === 'itinerary' && structuredItinerary) || (sec === 'restaurants' && structuredRestaurants);
+            if (hasStructured) {
+              setStatuses((s) => ({ ...s, [sec]: 'done' }));
+            } else {
+              errors[sec] = event.message;
+              setSectionErrors((e) => ({ ...e, [sec]: event.message }));
+              setStatuses((s) => ({ ...s, [sec]: 'error' }));
+              // Drop half-written text so it isn't mistaken for a complete section.
+              updatedContent[sec] = '';
+              setContent((c) => ({ ...c, [sec]: '' }));
+            }
+          } else if (event.type === 'done') {
+            finished = true;
           } else if (event.type === 'error') {
-            setStatusMsg('❌ ' + event.message);
+            throw new Error(event.message);
           }
         }
       }
+
+      if (!finished) throw new Error('The connection closed before the plan was finished.');
 
       const completedTrip: Trip = {
         ...trip,
@@ -283,10 +318,17 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
         restaurants: updatedContent.restaurants,
         structuredItinerary,
         structuredRestaurants,
+        sectionErrors: errors,
       };
       onTripUpdated(completedTrip);
     } catch (err: any) {
-      setStatusMsg('❌ Network error: ' + err.message);
+      // The trip stays marked as generating, so reopening it tries again.
+      const message = `${err.message} Go back and reopen this trip to retry.`;
+      setAgentsDone(true);
+      setSectionErrors(Object.fromEntries(SECTIONS.map(({ id }) => [id, message])));
+      setStatuses({ itinerary: 'error', hotels: 'error', car_rental: 'error', restaurants: 'error' });
+      setContent({ itinerary: '', hotels: '', car_rental: '', restaurants: '' });
+      setStatusMsg('');
     }
   };
 
@@ -363,6 +405,7 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
                   <span>{emoji} {label}</span>
                   {status === 'loading' && <Loader2 size={13} className="animate-spin text-blue-400" />}
                   {status === 'done' && <CheckCircle2 size={13} className="text-green-500" />}
+                  {status === 'error' && <AlertTriangle size={13} className="text-amber-500" />}
                 </button>
               );
             })}
@@ -417,7 +460,7 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
               <div className="prose text-gray-800 text-sm leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: renderMarkdown(content.itinerary) }} />
             ) : (
-              <p className="text-gray-400 text-sm animate-pulse">Waiting for itinerary agent…</p>
+              <SectionPlaceholder error={sectionErrors.itinerary} waiting="Waiting for itinerary agent…" />
             )
           )}
 
@@ -426,7 +469,7 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
               <div className="prose text-gray-800 text-sm leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: renderMarkdown(content.hotels) }} />
             ) : (
-              <p className="text-gray-400 text-sm animate-pulse">Waiting for hotel agent…</p>
+              <SectionPlaceholder error={sectionErrors.hotels} waiting="Waiting for hotel agent…" />
             )
           )}
 
@@ -435,7 +478,7 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
               <div className="prose text-gray-800 text-sm leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: renderMarkdown(content.car_rental) }} />
             ) : (
-              <p className="text-gray-400 text-sm animate-pulse">Waiting for car rental agent…</p>
+              <SectionPlaceholder error={sectionErrors.car_rental} waiting="Waiting for car rental agent…" />
             )
           )}
 
@@ -456,7 +499,7 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
               <div className="prose text-gray-800 text-sm leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: renderMarkdown(content.restaurants) }} />
             ) : (
-              <p className="text-gray-400 text-sm animate-pulse">Waiting for restaurant agent…</p>
+              <SectionPlaceholder error={sectionErrors.restaurants} waiting="Waiting for restaurant agent…" />
             )
           )}
         </div>
@@ -530,7 +573,9 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
         <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-4 border border-blue-100">
           <h3 className="font-semibold text-gray-800 mb-2 text-sm">🤖 AI + Live Collaboration</h3>
           <p className="text-xs text-gray-600 leading-relaxed">
-            {agentsDone
+            {Object.values(statuses).every((s) => s === 'error')
+              ? 'This plan could not be generated.'
+              : agentsDone
               ? 'Your trip plan is ready! Drag activities, select alternatives, and tag Must Do / Should Do / Can Skip. Changes sync live to all collaborators.'
               : 'Gemini AI is building your plan. Once ready, you and your collaborators can vote and reorder in real time.'}
           </p>

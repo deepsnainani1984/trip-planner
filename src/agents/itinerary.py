@@ -1,7 +1,8 @@
-import json
 import asyncio
 from google import genai
 import googlemaps
+
+from .llm import generate_json
 
 SYSTEM_PROMPT = """You are an expert travel route planner. Given real driving route data from Google Maps,
 create optimized day-by-day itineraries with specific activities and alternatives at each stop.
@@ -60,7 +61,7 @@ REAL ROUTE DATA:
 
 TRIP DETAILS:
 - Starting point: {starting_point}
-- Destinations: {', '.join(destinations)}
+- Destinations: {'; '.join(destinations)}
 - Travel dates: {start_date} to {end_date}
 - Travelers: {num_travelers} ({traveler_type})
 
@@ -118,14 +119,4 @@ Return ONLY a JSON object matching this EXACT schema:
     ]
 }}"""
 
-    response = await client.aio.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-    )
-    text = response.text.strip()
-    if text.startswith("```"):
-        text = text.split("```")[1]
-        if text.startswith("json"):
-            text = text[4:]
-        text = text.strip()
-    return json.loads(text)
+    return await generate_json(client, SYSTEM_PROMPT, prompt, required_key="days")
