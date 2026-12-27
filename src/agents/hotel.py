@@ -1,6 +1,6 @@
 import json
 import asyncio
-import google.generativeai as genai
+from google import genai
 import googlemaps
 
 SYSTEM_PROMPT = """You are a hotel recommendation expert. Given real hotel data from Google Places,
@@ -36,7 +36,7 @@ async def _search_hotels_for_destination(
 
 async def search_hotels(
     gmaps: googlemaps.Client,
-    model: genai.GenerativeModel,
+    client: genai.Client,
     destinations: list[str],
     budget_min: int | None,
     budget_max: int | None,
@@ -91,7 +91,10 @@ Return ONLY a JSON object:
     }}
 }}"""
 
-    response = await model.generate_content_async(prompt)
+    response = await client.aio.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+    )
     text = response.text.strip()
     if text.startswith("```"):
         text = text.split("```")[1]

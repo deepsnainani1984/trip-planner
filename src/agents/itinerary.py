@@ -1,10 +1,10 @@
 import json
 import asyncio
-import google.generativeai as genai
+from google import genai
 import googlemaps
 
 SYSTEM_PROMPT = """You are an expert travel route planner. Given real driving route data from Google Maps,
-create optimized day-by-day itineraries with specific activities and attractions at each stop.
+create optimized day-by-day itineraries with specific activities and alternatives at each stop.
 Always return valid JSON only, no markdown, no explanation outside the JSON."""
 
 
@@ -21,15 +21,16 @@ async def _get_route_segment(gmaps: googlemaps.Client, origin: str, destination:
                 "destination": destination,
                 "distance": leg["distance"]["text"],
                 "duration": leg["duration"]["text"],
+                "distance_km": round(leg["distance"]["value"] / 1000, 1),
             }
     except Exception:
         pass
-    return {"origin": origin, "destination": destination, "distance": "N/A", "duration": "N/A"}
+    return {"origin": origin, "destination": destination, "distance": "N/A", "duration": "N/A", "distance_km": None}
 
 
 async def plan_itinerary(
     gmaps: googlemaps.Client,
-    model: genai.GenerativeModel,
+    client: genai.Client,
     starting_point: str,
     destinations: list[str],
     start_date: str,
@@ -37,10 +38,8 @@ async def plan_itinerary(
     num_travelers: int,
     traveler_type: str,
 ) -> dict:
-    # Build all stops in order
     all_stops = [starting_point] + destinations
 
-    # Fetch real driving segments in parallel
     segment_tasks = [
         _get_route_segment(gmaps, all_stops[i], all_stops[i + 1])
         for i in range(len(all_stops) - 1)
@@ -53,6 +52,8 @@ async def plan_itinerary(
     )
 
     prompt = f"""Using the real Google Maps route data below, plan an optimized day-by-day itinerary.
+For each day provide a PRIMARY activity and 2 ALTERNATIVE activities so travelers can choose.
+Each activity should include realistic ratings, duration, and distance.
 
 REAL ROUTE DATA:
 {route_info}
@@ -63,9 +64,9 @@ TRIP DETAILS:
 - Travel dates: {start_date} to {end_date}
 - Travelers: {num_travelers} ({traveler_type})
 
-Return ONLY a JSON object:
+Return ONLY a JSON object matching this EXACT schema:
 {{
-    "route_summary": "Brief overview of the route",
+    "route_summary": "Brief overview",
     "total_distance": "Sum of all segments",
     "days": [
         {{
@@ -73,14 +74,54 @@ Return ONLY a JSON object:
             "date": "YYYY-MM-DD",
             "location": "City/Region name",
             "drive_from": "Previous stop or null",
-            "drive_distance": "from route data or null",
-            "drive_time": "from route data or null",
-            "activities": ["Specific attraction 1", "Activity 2", "Local tip 3"]
+            "drive_distance": "e.g. 45 miles or null",
+            "drive_time": "e.g. 1h 20min or null",
+            "slots": [
+                {{
+                    "slot_id": "day1-slot1",
+                    "time_of_day": "Morning",
+                    "primary": {{
+                        "id": "act-d1s1-primary",
+                        "name": "Activity name",
+                        "description": "1-2 sentence description",
+                        "rating": 4.7,
+                        "duration_hours": 2.5,
+                        "distance_from_previous_km": 0.5,
+                        "category": "Nature / Museum / Food / Adventure / Cultural",
+                        "tips": "Practical tip"
+                    }},
+                    "alternatives": [
+                        {{
+                            "id": "act-d1s1-alt1",
+                            "name": "Alternative activity name",
+                            "description": "1-2 sentence description",
+                            "rating": 4.4,
+                            "duration_hours": 1.5,
+                            "distance_from_previous_km": 2.0,
+                            "category": "Nature",
+                            "tips": "Practical tip"
+                        }},
+                        {{
+                            "id": "act-d1s1-alt2",
+                            "name": "Second alternative",
+                            "description": "1-2 sentence description",
+                            "rating": 4.2,
+                            "duration_hours": 2.0,
+                            "distance_from_previous_km": 1.2,
+                            "category": "Cultural",
+                            "tips": "Practical tip"
+                        }}
+                    ]
+                }}
+            ]
         }}
     ]
 }}"""
 
-    response = await model.generate_content_async(prompt)
+    response = await client.aio.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+    )
     text = response.text.strip()
     if text.startswith("```"):
         text = text.split("```")[1]

@@ -1,6 +1,6 @@
 import json
 import asyncio
-import google.generativeai as genai
+from google import genai
 import googlemaps
 
 SYSTEM_PROMPT = """You are a dining expert. Given real restaurant data from Google Places,
@@ -22,7 +22,7 @@ async def _search_restaurants_for_destination(
             query=query,
             type="restaurant",
         )
-        places = result.get("results", [])[:8]
+        places = result.get("results", [])[:10]
         return [
             {
                 "name": p.get("name", ""),
@@ -31,6 +31,7 @@ async def _search_restaurants_for_destination(
                 "price_level": p.get("price_level", "N/A"),
                 "user_ratings_total": p.get("user_ratings_total", 0),
                 "types": p.get("types", []),
+                "place_id": p.get("place_id", ""),
             }
             for p in places
         ]
@@ -40,12 +41,11 @@ async def _search_restaurants_for_destination(
 
 async def recommend_restaurants(
     gmaps: googlemaps.Client,
-    model: genai.GenerativeModel,
+    client: genai.Client,
     destinations: list[str],
     dietary_preferences: list[str],
     traveler_type: str,
 ) -> dict:
-    # Fetch real restaurant data for all destinations in parallel
     restaurant_tasks = [
         _search_restaurants_for_destination(gmaps, dest, dietary_preferences)
         for dest in destinations
@@ -64,7 +64,9 @@ async def recommend_restaurants(
         for dest, restaurants in zip(destinations, all_restaurant_data)
     )
 
-    prompt = f"""Using the real Google Places restaurant data below, recommend 2-3 restaurants per destination.
+    prompt = f"""Using the real Google Places restaurant data below, recommend restaurants per destination.
+For each meal slot (Breakfast, Lunch, Dinner) provide ONE primary recommendation and 2 alternatives.
+Include realistic ratings and estimated dining time.
 
 REAL GOOGLE PLACES DATA:
 {places_data}
@@ -72,30 +74,64 @@ REAL GOOGLE PLACES DATA:
 REQUIREMENTS:
 - Dietary preferences: {dietary_str}
 - Traveler type: {traveler_type}
-- Mix breakfast, lunch, and dinner options where possible
+- Cover Breakfast, Lunch, and Dinner meal slots per destination
 - Prioritize highest rated with most reviews
-- Flag which options are most likely to accommodate dietary needs
 
-Return ONLY a JSON object:
+Return ONLY a JSON object with this EXACT schema:
 {{
     "restaurants_by_destination": {{
         "City Name": [
             {{
-                "name": "Exact name from Places data",
-                "cuisine_type": "Cuisine description",
-                "meal_type": "Breakfast / Lunch / Dinner / All-day",
-                "dietary_options": ["vegan", "vegetarian"],
-                "price_range": "$ / $$ / $$$",
-                "location_note": "Brief location context",
-                "highlights": ["Known for X", "Great Y"],
-                "dietary_note": "How it accommodates {dietary_str}"
+                "slot_id": "city-breakfast",
+                "meal_type": "Breakfast",
+                "primary": {{
+                    "id": "rest-city-breakfast-primary",
+                    "name": "Exact name from Places data",
+                    "cuisine_type": "Cuisine description",
+                    "dietary_options": ["vegan", "vegetarian"],
+                    "price_range": "$ / $$ / $$$",
+                    "rating": 4.5,
+                    "estimated_time_min": 45,
+                    "distance_from_hotel_km": 0.8,
+                    "highlights": ["Known for X", "Great Y"],
+                    "dietary_note": "How it accommodates dietary needs"
+                }},
+                "alternatives": [
+                    {{
+                        "id": "rest-city-breakfast-alt1",
+                        "name": "Alternative restaurant",
+                        "cuisine_type": "Cuisine",
+                        "dietary_options": [],
+                        "price_range": "$$",
+                        "rating": 4.2,
+                        "estimated_time_min": 30,
+                        "distance_from_hotel_km": 1.2,
+                        "highlights": ["Feature 1"],
+                        "dietary_note": "Notes"
+                    }},
+                    {{
+                        "id": "rest-city-breakfast-alt2",
+                        "name": "Second alternative",
+                        "cuisine_type": "Cuisine",
+                        "dietary_options": [],
+                        "price_range": "$",
+                        "rating": 4.0,
+                        "estimated_time_min": 20,
+                        "distance_from_hotel_km": 0.3,
+                        "highlights": ["Quick option"],
+                        "dietary_note": "Notes"
+                    }}
+                ]
             }}
         ]
     }},
     "general_tips": "General dining tips for {dietary_str} travelers in this region"
 }}"""
 
-    response = await model.generate_content_async(prompt)
+    response = await client.aio.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+    )
     text = response.text.strip()
     if text.startswith("```"):
         text = text.split("```")[1]
