@@ -65,6 +65,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
                 end_date=request.end_date,
                 num_travelers=request.num_travelers,
                 traveler_type=request.traveler_type,
+                return_to_start=request.return_to_start,
             ),
             search_hotels(
                 gmaps, client,
@@ -128,6 +129,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
     trip_context = f"""The user's trip:
 - Starting point: {request.starting_point}
 - Destinations: {'; '.join(request.destinations)}
+- Drives home at the end: {'yes' if request.return_to_start else 'no'}
 - Dates: {request.start_date} to {request.end_date}
 - Travelers: {request.num_travelers} ({request.traveler_type}){budget_info}{dietary_info}"""
 

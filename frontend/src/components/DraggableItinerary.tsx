@@ -57,6 +57,7 @@ export interface ItineraryDay {
   date: string;
   location: string;
   drive_from: string | null;
+  drive_to?: string | null;
   drive_distance: string | null;
   drive_time: string | null;
   drive_warning?: string | null;
@@ -360,13 +361,17 @@ export function DraggableItinerary({
           <div className="flex items-center gap-2 mt-2 text-xs text-gray-500 bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-lg">
             <Car size={12} className="text-amber-500" />
             <span>
-              Drive from {day.drive_from}
+              Drive from {day.drive_from}{day.drive_to && ` to ${day.drive_to}`}
               {day.drive_time && `: ${day.drive_distance} · ${day.drive_time}`}
               {day.drive_warning && <span className="block font-medium text-amber-700">{day.drive_warning}</span>}
             </span>
           </div>
         )}
       </div>
+
+      {orderedSlots.length === 0 && (
+        <p className="text-sm text-gray-500 mb-3">Today is for driving, so no activities are planned.</p>
+      )}
 
       {/* Drag hint */}
       <p className="text-xs text-gray-400 mb-3 flex items-center gap-1">

@@ -22,6 +22,7 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
   const [endDate, setEndDate] = useState('');
 
   // Step 2
+  const [returnToStart, setReturnToStart] = useState(true);
   const [numTravelers, setNumTravelers] = useState(1);
   const [travelerType, setTravelerType] = useState<'solo' | 'family'>('solo');
   const [budgetMin, setBudgetMin] = useState('');
@@ -57,6 +58,7 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
       destination: destinations.map((d) => d.label).join(' • '),
       destinations: destinations.map((d) => d.label),
       startingPoint: startingPoint.trim(),
+      returnToStart,
       startDate,
       endDate,
       numTravelers: Number(numTravelers) || 1,
@@ -159,6 +161,15 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
                 <p className="text-xs text-gray-400 mt-1">
                   Type to search or pick from nearby suggestions · Press Enter or click + to add
                 </p>
+                <label className="flex items-center gap-2 mt-2 text-sm text-gray-700">
+                  <input
+                    id="return-to-start-input"
+                    type="checkbox"
+                    checked={returnToStart}
+                    onChange={(e) => setReturnToStart(e.target.checked)}
+                  />
+                  Drive back to the starting point at the end
+                </label>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -5,7 +5,15 @@ import httpx
 from google import genai
 
 from ..places import apply_attractions, describe_attractions, find_attractions
-from ..routes import apply_legs, format_distance, format_duration, get_leg
+from ..routes import (
+    apply_legs,
+    format_distance,
+    format_duration,
+    free_slots,
+    get_leg,
+    is_heading_home,
+    plan_stops,
+)
 from .llm import generate_json
 
 SYSTEM_PROMPT = """You are an expert travel route planner. Given real driving route data from Google Maps,
@@ -22,12 +30,13 @@ async def plan_itinerary(
     end_date: str,
     num_travelers: int,
     traveler_type: str,
+    return_to_start: bool,
 ) -> dict:
-    all_stops = [starting_point] + destinations
+    all_stops = plan_stops(starting_point, destinations, return_to_start)
 
     async with httpx.AsyncClient(timeout=10) as http:
         places, *legs = await asyncio.gather(
-            find_attractions(gmaps, all_stops, traveler_type),
+            find_attractions(gmaps, destinations, traveler_type),
             *(get_leg(http, a, b) for a, b in zip(all_stops, all_stops[1:])),
         )
 
@@ -38,12 +47,16 @@ async def plan_itinerary(
             if leg["minutes"] is None
             else f"{format_distance(leg['km'])}, {format_duration(leg['minutes'])} drive"
         )
+        + (" (drive home, after that day's activities)" if is_heading_home(n, legs) else "")
+        + f". Slots that day: {', '.join(free_slots(leg, is_heading_home(n, legs))) or 'none'}"
         for n, leg in enumerate(legs, 1)
     )
 
     prompt = f"""Using the real Google Maps route data below, plan an optimized day-by-day itinerary.
-Give every day a Morning, an Afternoon and an Evening slot. The only exception is a day with more than
-3 hours of driving: leave out the slot spent on the road, but keep at least two.
+Give every day a Morning, an Afternoon and an Evening slot, except on driving days: there, use exactly the
+slots listed for that leg. Long drives on the first and last day are normal; do not avoid or split them.
+The travelers set off on day 1, so Leg 1 is always on day 1. Do not plan activities at the starting point.
+A drive home is always on the last day, and that day's location is the last destination.
 For each slot provide a PRIMARY activity and 2 ALTERNATIVE activities so travelers can choose.
 Choose every activity from REAL PLACES, using places at that day's stop, and put its reference in "place_ref".
 Do not repeat a place anywhere in the trip. Do not mention ratings in any text; they are added separately.

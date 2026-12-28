@@ -15,6 +15,7 @@ export type Trip = {
   destination: string; // display label
   destinations?: string[]; // one entry per stop; missing on trips saved by older versions
   startingPoint?: string;
+  returnToStart?: boolean; // drive back to the starting point at the end
   startDate: string;
   endDate: string;
   numTravelers: number;

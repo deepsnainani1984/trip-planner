@@ -29,6 +29,8 @@ def collect_trip_details() -> TripRequest:
         destinations_raw = Prompt.ask("Destinations")
         destinations = [d.strip() for d in destinations_raw.split(",") if d.strip()]
 
+    return_to_start = Confirm.ask("Drive back to the starting point at the end?", default=True)
+
     start_date = Prompt.ask("\nStart date", default="2025-06-01")
     end_date = Prompt.ask("End date", default="2025-06-07")
     num_travelers = IntPrompt.ask("\nNumber of travelers", default=1)
@@ -72,6 +74,7 @@ def collect_trip_details() -> TripRequest:
         budget_min_per_night=budget_min,
         budget_max_per_night=budget_max,
         dietary_preferences=dietary_preferences,
+        return_to_start=return_to_start,
     )
 
 
