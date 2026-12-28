@@ -58,7 +58,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
     try:
         results = await asyncio.gather(
             plan_itinerary(
-                client,
+                gmaps, client,
                 starting_point=request.starting_point,
                 destinations=request.destinations,
                 start_date=request.start_date,
@@ -140,7 +140,9 @@ DATA:
 {json.dumps(itinerary_result, indent=2)}
 
 Present a day-by-day itinerary using the real route and directions data above.
-Include drive times, distances between stops, and suggested activities at each destination.
+Include drive times, distances between stops, and the activities for each part of the day.
+For each slot, describe the primary activity with its rating, then list the alternatives by name on one line.
+Copy ratings exactly. If a rating is null, leave it out.
 Copy drive times and distances exactly, and include any drive_warning. Never estimate them.
 If drive_from is null there is no drive that day: leave out drive details entirely.
 If drive_from is set but drive_time is null, say the drive time is unavailable.
@@ -190,7 +192,10 @@ Use markdown with ## destination headings.""",
             stream = await client.aio.models.generate_content_stream(
                 model="gemini-2.5-flash",
                 contents=prompt,
-                config=types.GenerateContentConfig(max_output_tokens=2000),
+                config=types.GenerateContentConfig(
+                    # The itinerary grows with the number of days; the others stay short.
+                    max_output_tokens=8000 if section_id == "itinerary" else 2000,
+                ),
             )
             async for chunk in stream:
                 if chunk.text:

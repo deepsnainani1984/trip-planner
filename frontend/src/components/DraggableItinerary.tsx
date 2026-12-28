@@ -37,9 +37,10 @@ export interface Activity {
   id: string;
   name: string;
   description: string;
-  rating: number;
+  rating: number | null;
+  review_count?: number | null;
   duration_hours: number;
-  distance_from_previous_km: number;
+  distance_from_previous_km?: number; // only on trips saved by older versions
   category: string;
   tips?: string;
 }
@@ -153,10 +154,13 @@ function ActivityCard({
           <p className="text-xs text-gray-500 mt-0.5 leading-relaxed line-clamp-2">{activity.description}</p>
 
           <div className="flex flex-wrap items-center gap-3 mt-2">
-            {activity.rating > 0 && (
+            {activity.rating != null && activity.rating > 0 && (
               <span className="flex items-center gap-1 text-xs text-amber-600">
                 <Star size={11} fill="currentColor" />
                 {activity.rating.toFixed(1)}
+                {!!activity.review_count && (
+                  <span className="text-gray-400">({activity.review_count.toLocaleString()})</span>
+                )}
               </span>
             )}
             {activity.duration_hours > 0 && (
@@ -165,7 +169,7 @@ function ActivityCard({
                 {activity.duration_hours}h
               </span>
             )}
-            {activity.distance_from_previous_km > 0 && (
+            {(activity.distance_from_previous_km ?? 0) > 0 && (
               <span className="flex items-center gap-1 text-xs text-gray-500">
                 <Route size={11} />
                 {activity.distance_from_previous_km} km away
