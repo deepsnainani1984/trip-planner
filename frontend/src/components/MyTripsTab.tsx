@@ -1,14 +1,15 @@
 import React from 'react';
-import { MapPin, Calendar, Clock, PlusCircle, CheckCircle } from 'lucide-react';
+import { MapPin, Calendar, Clock, PlusCircle, CheckCircle, Trash2 } from 'lucide-react';
 import { Trip } from '../App';
 
 interface MyTripsTabProps {
   trips: Trip[];
   setActiveTrip: (trip: Trip) => void;
   onCreateTrip: () => void;
+  onDeleteTrip: (trip: Trip) => void;
 }
 
-export function MyTripsTab({ trips, setActiveTrip, onCreateTrip }: MyTripsTabProps) {
+export function MyTripsTab({ trips, setActiveTrip, onCreateTrip, onDeleteTrip }: MyTripsTabProps) {
   const currentDate = new Date();
   const upcomingTrips = trips.filter((t) => t.endDate && new Date(t.endDate) >= currentDate);
   const pastTrips = trips.filter((t) => t.endDate && new Date(t.endDate) < currentDate);
@@ -69,7 +70,7 @@ export function MyTripsTab({ trips, setActiveTrip, onCreateTrip }: MyTripsTabPro
             <h2 className="text-lg font-semibold text-gray-800 mb-4">Upcoming & Active Trips</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {allUpcoming.map((trip) => (
-                <TripCard key={trip.id} trip={trip} onClick={() => setActiveTrip(trip)} past={false} />
+                <TripCard key={trip.id} trip={trip} onClick={() => setActiveTrip(trip)} onDelete={() => onDeleteTrip(trip)} past={false} />
               ))}
             </div>
           </div>
@@ -79,7 +80,7 @@ export function MyTripsTab({ trips, setActiveTrip, onCreateTrip }: MyTripsTabPro
             <h2 className="text-lg font-semibold text-gray-800 mb-4">Past Trips</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {pastTrips.map((trip) => (
-                <TripCard key={trip.id} trip={trip} onClick={() => setActiveTrip(trip)} past={true} />
+                <TripCard key={trip.id} trip={trip} onClick={() => setActiveTrip(trip)} onDelete={() => onDeleteTrip(trip)} past={true} />
               ))}
             </div>
           </div>
@@ -89,7 +90,7 @@ export function MyTripsTab({ trips, setActiveTrip, onCreateTrip }: MyTripsTabPro
   );
 }
 
-function TripCard({ trip, onClick, past }: { trip: Trip; onClick: () => void; past: boolean }) {
+function TripCard({ trip, onClick, onDelete, past }: { trip: Trip; onClick: () => void; onDelete: () => void; past: boolean }) {
   return (
     <div
       className={`bg-white rounded-xl shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition-shadow ${past ? 'opacity-80' : ''}`}
@@ -124,9 +125,19 @@ function TripCard({ trip, onClick, past }: { trip: Trip; onClick: () => void; pa
             Dates not set
           </div>
         )}
-        <button className="text-[#1877F2] text-sm font-medium">
-          {past ? 'View Trip Memories' : 'Continue Planning'}
-        </button>
+        <div className="flex items-center justify-between">
+          <button className="text-[#1877F2] text-sm font-medium">
+            {past ? 'View Trip Memories' : 'Continue Planning'}
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete(); }}
+            aria-label={`Delete ${trip.name}`}
+            title="Delete trip"
+            className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
       </div>
     </div>
   );

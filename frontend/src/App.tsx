@@ -62,9 +62,13 @@ export function App() {
     } catch {}
   }, []);
 
-  const saveTrips = (trips: Trip[]) => {
-    setMyTrips(trips);
-    try { localStorage.setItem(TRIPS_KEY, JSON.stringify(trips)); } catch {}
+  // Always change the latest list: a trip can finish generating after others were added or deleted.
+  const changeTrips = (change: (trips: Trip[]) => Trip[]) => {
+    setMyTrips((current) => {
+      const updated = change(current);
+      try { localStorage.setItem(TRIPS_KEY, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
   };
 
   const handleCreateTrip = (initialData: Partial<Trip> | null = null) => {
@@ -74,8 +78,7 @@ export function App() {
 
   const handleTripCreated = (newTrip: Trip) => {
     const trip: Trip = { ...newTrip, id: newTrip.id || Date.now() };
-    const updated = [...myTrips, trip];
-    saveTrips(updated);
+    changeTrips((trips) => [...trips, trip]);
     setActiveTrip(trip);
     setActiveTab('myTrips');
     setIsCreateModalOpen(false);
@@ -83,9 +86,13 @@ export function App() {
   };
 
   const handleTripUpdated = (updatedTrip: Trip) => {
-    const updated = myTrips.map((t) => (t.id === updatedTrip.id ? updatedTrip : t));
-    saveTrips(updated);
-    setActiveTrip(updatedTrip);
+    changeTrips((trips) => trips.map((t) => (t.id === updatedTrip.id ? updatedTrip : t)));
+    setActiveTrip((current) => (current?.id === updatedTrip.id ? updatedTrip : current));
+  };
+
+  const handleTripDeleted = (trip: Trip) => {
+    if (!window.confirm(`Delete "${trip.name}"? This can't be undone.`)) return;
+    changeTrips((trips) => trips.filter((t) => t.id !== trip.id));
   };
 
   const renderContent = () => {
@@ -106,6 +113,7 @@ export function App() {
             trips={myTrips}
             setActiveTrip={setActiveTrip}
             onCreateTrip={handleCreateTrip}
+            onDeleteTrip={handleTripDeleted}
           />
         );
       default:
