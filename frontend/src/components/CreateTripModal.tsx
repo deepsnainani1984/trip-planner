@@ -3,6 +3,7 @@ import { X, Calendar, ChevronRight, Utensils, DollarSign, Users, UserPlus, Mail,
 import { Trip } from '../App';
 import { LocationAutocomplete, PlaceSuggestion } from './LocationAutocomplete';
 import { DestinationTagInput, DestinationTag } from './DestinationTagInput';
+import { BestTimeFinder } from './BestTimeFinder';
 
 interface CreateTripModalProps {
   onClose: () => void;
@@ -218,6 +219,11 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
                   </div>
                 </div>
               </div>
+
+              <BestTimeFinder
+                destinations={destinations}
+                onChoose={(start, end) => { setStartDate(start); setEndDate(end); }}
+              />
 
               {destinations.length > 0 && (
                 <div>

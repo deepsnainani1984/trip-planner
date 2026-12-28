@@ -45,6 +45,24 @@ def allocate_days(total: int, wanted: list[int | None]) -> list[int]:
     return days
 
 
+def arrival_days(total: int, count: int, wanted: list[int | None]) -> list[int]:
+    """The day (from 0) on which each stop is reached."""
+    if total < count:
+        return [i * total // count for i in range(count)]  # several stops share a day
+    stays = allocate_days(total, (list(wanted) + [None] * count)[:count])
+    return [sum(stays[:i]) for i in range(count)]
+
+
+def stop_per_day(total: int, count: int, wanted: list[int | None]) -> list[int]:
+    """Which stop each day is spent at; the first one if several share a day."""
+    arrivals = arrival_days(total, count, wanted)
+    current, stops = 0, []
+    for day in range(total):
+        current = arrivals.index(day) if day in arrivals else current
+        stops.append(current)
+    return stops
+
+
 def free_slots(leg: dict, heading_home: bool) -> tuple[str, ...]:
     """Parts of the day left for activities, leaving in the morning or heading home after them."""
     minutes = leg["minutes"]
@@ -67,12 +85,7 @@ def build_schedule(
     """One entry per day: where it is spent, what is driven, and which slots are free."""
     total = trip_length(start_date, end_date)
     count = len(destinations)
-    if total >= count:
-        wanted = (list(wanted) + [None] * count)[:count]
-        stays = allocate_days(total, wanted)
-        arrivals = [sum(stays[:i]) for i in range(count)]
-    else:
-        arrivals = [i * total // count for i in range(count)]  # several stops share a day
+    arrivals = arrival_days(total, count, wanted)
 
     schedule = []
     for index in range(total):

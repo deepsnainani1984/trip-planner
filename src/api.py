@@ -4,11 +4,13 @@ import asyncio
 import logging
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 import googlemaps
 from pydantic import BaseModel
 from typing import Optional
+
+from .best_time import BestTimeError, BestTimeRequest, find_best_time
 
 logger = logging.getLogger(__name__)
 
@@ -215,6 +217,19 @@ async def nearby_destinations(location: str = Query(..., min_length=2)):
         return JSONResponse({"suggestions": suggestions[:10]})
     except Exception as e:
         return JSONResponse({"suggestions": [], "error": str(e)})
+
+
+# ─── Best time to go ─────────────────────────────────────────────────────────
+
+@app.post("/api/best-time")
+async def best_time(body: BestTimeRequest):
+    try:
+        return await find_best_time(_get_gmaps(), body)
+    except BestTimeError as e:
+        raise HTTPException(status_code=e.status, detail=str(e))
+    except Exception:
+        logger.exception("Best time search failed")
+        raise HTTPException(status_code=502, detail="Could not compare dates right now. Please try again.")
 
 
 # ─── Real-time Collaboration WebSocket ───────────────────────────────────────
