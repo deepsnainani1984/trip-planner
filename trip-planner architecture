@@ -1,0 +1,1788 @@
+Technical Architecture: AI-Powered Trip Planner — Multi-Agent System
+
+TL;DR
+
+This architecture defines a production-grade, AI-powered trip planner for web and mobile apps, targeting leisure travelers (solo and families). The platform generates multi-day itineraries with cost-effective, safe, and value-optimized recommendations for hotels, car rentals, and restaurants, using a scalable multi-agent system with parallelized execution, robust error handling, and compliance with modern privacy regulations.
+
+
+
+Goals
+
+Business Goals
+
+
+
+
+
+Achieve >90% itinerary completion rate within under 10 seconds (P95 response time).
+
+
+
+Reach 40% cache hit rate on popular destination queries to control API costs.
+
+
+
+Support 1,000 concurrent trip planning users at launch, scaling to 10,000 in 6 months.
+
+
+
+Maintain GDPR/CCPA compliance, including deletion/export features.
+
+
+
+Deliver >50% adoption on affiliate hotel and car rental bookings from produced itineraries.
+
+User Goals
+
+
+
+
+
+Instantly receive a personalized, optimal day-by-day trip itinerary.
+
+
+
+Discover highly rated, safe, and value-aligned hotels and car rentals along the route.
+
+
+
+Access restaurant options matching dietary needs with minimal friction.
+
+
+
+Have the ability to regenerate individual sections (hotel, car, restaurant) if dissatisfied.
+
+
+
+Trust all recommendations are cost-effective, nearby, and from reputable partners.
+
+Non-Goals
+
+
+
+
+
+The platform will NOT support business travel or corporate accounts at launch.
+
+
+
+No in-app handling or storage of user payment information (only affiliate/redirect).
+
+
+
+Does NOT provide flight booking or intermodal transit planning in the first version.
+
+
+
+User Stories
+
+Persona: Solo Traveler (Priya, 29, Weekend Explorer)
+
+
+
+
+
+As a solo traveler, I want a day-by-day route plan, so I can maximize what I see in a short time.
+
+
+
+As a solo traveler, I want to find the safest, most affordable stays, so I can travel confidently.
+
+
+
+As a vegan, I want meal options along my route, so I don't have to search manually.
+
+Persona: Family Traveler (Rahul & Anjali, 2 kids, Summer Vacationers)
+
+
+
+
+
+As a parent, I want family-appropriate vehicle rentals, so my trip is comfortable.
+
+
+
+As a family, I want hotels within a short drive from attractions, so we minimize transit.
+
+
+
+As a family, I want alternate options for hotels/restaurants in case of unavailability.
+
+Persona: Returning User
+
+
+
+
+
+As a frequent user, I want to view my past trip plans, so I can reuse or modify them.
+
+
+
+As a privacy-conscious user, I want to export or delete my data easily.
+
+
+
+Functional Requirements
+
+
+
+
+
+Trip Planning & Orchestration (Priority: Critical)
+
+
+
+
+
+Orchestrator Agent: Input validation, parallel async agent dispatch, timeout/fallback, synthesis.
+
+
+
+Full schema contracts for input/output, partial plan on non-critical agent failure.
+
+
+
+Itinerary Planning (Priority: Critical)
+
+
+
+
+
+Optimal route/destination ordering (TSP-lite, day allocation).
+
+
+
+Drive time limit enforcement (~4h max between stops, flag/split as needed).
+
+
+
+Hotel Recommendation (Priority: High)
+
+
+
+
+
+Filter for 4+ stars, safety, hygiene, proximity (30–45 min, fallback up to 60).
+
+
+
+Composite score ranking, explain reasoning for recommendations.
+
+
+
+Car Rental Recommendation (Priority: High)
+
+
+
+
+
+Pickup at origin or first stop; cost/brand filter; vehicle sizing based on party.
+
+
+
+Restaurant Recommendation (Priority: Medium)
+
+
+
+
+
+Filter by dietary tags, along daily route, fallback logic for sparse data.
+
+
+
+API & Data Layer (Priority: Critical)
+
+
+
+
+
+REST endpoints for plan generation, export, user settings, regeneration.
+
+
+
+Persistent models for Users, Trips, Events, Caching.
+
+
+
+Analytics & Compliance (Priority: High)
+
+
+
+
+
+Event tracking, audit logging, GDPR data flows, DDoS/rate limiting.
+
+
+
+User Experience
+
+Entry Point & First-Time User Experience
+
+
+
+
+
+Users land on the web/mobile homepage and are prompted to start planning.
+
+
+
+Onboarding modal explains privacy, data use, and sample trip output.
+
+
+
+User enters trip parameters: starting point, destinations, travel dates, party size, budget, dietary needs.
+
+
+
+Form validates input (geo/logic checks, budget range).
+
+
+
+'Plan My Trip' triggers async itinerary generation; loading UX is shown.
+
+Core Experience
+
+
+
+
+
+Step 1: User submits trip details.
+
+
+
+
+
+UI validates and submits via POST /api/v1/trips/plan (with JWT auth).
+
+
+
+Progress indicator for sub-10s response.
+
+
+
+Step 2: System displays the TripPlan: ordered daily itinerary, hotels, car rental, and restaurants.
+
+
+
+
+
+Inline warnings appear if any sections are partial/unavailable.
+
+
+
+Each day expandable for activities, map, hotel(s), meal stops.
+
+
+
+Clear "Book Now" links redirect to affiliate partners.
+
+
+
+Step 3: User can regenerate any section (hotel/restaurant/car) by clicking "Try a different option."
+
+
+
+
+
+Async partial refresh updates that section, honoring cache settings.
+
+
+
+Step 4: User exports plan as PDF or saves/share via unique link.
+
+
+
+Step 5: History/profile screen allows reviewing, exporting, or deleting trips.
+
+Advanced Features & Edge Cases
+
+
+
+
+
+Warn if itinerary drive segments >4h; suggest split.
+
+
+
+If no 4+ star hotel/hygiene/safety found in radius, expand search with warning banner.
+
+
+
+If no dietary-compliant restaurant, explain and show best-rated alternate.
+
+
+
+Show skeleton loaders for slow agent responses; allow retry per section.
+
+UI/UX Highlights
+
+
+
+
+
+Mobile-responsive layout; map-rich UI.
+
+
+
+High color contrast for accessibility.
+
+
+
+Inline warnings (card banners) for partial agent responses.
+
+
+
+Text alternatives for all map and image content.
+
+
+
+Narrative
+
+Priya is planning a week-long road trip, hoping to efficiently visit multiple destinations without overspending or compromising safety and comfort. She has dietary restrictions and values reliable, trustworthy recommendations. Using the AI-Powered Trip Planner app, she inputs her starting city, the places she wants to visit, and preferences.
+
+Within seconds, her screen displays an optimized, day-by-day itinerary, with each day's route, well-reviewed hotel suggestions within easy driving distance, and dining options that match her vegan diet. The car rental is arranged at the most convenient and affordable pickup point, all from reputable brands. Where data is sparse, the app transparently flags limitations and offers safe alternatives.
+
+Priya saves her plan, exports it for travel, and books directly via partner links, confident that every recommendation balances her cost, comfort, and safety. The business benefits from seamless affiliate flows and repeat user engagement, while Priya gains peace of mind and time to enjoy her trip.
+
+
+
+Success Metrics
+
+
+
+
+
+
+
+Metric
+
+
+
+Measurement
+
+
+
+
+
+Average itinerary response time (P95)
+
+
+
+<10s
+
+
+
+
+
+% of completed trip plans (not partial)
+
+
+
+>90%
+
+
+
+
+
+Affiliate booking conversion rate
+
+
+
+>50%
+
+
+
+
+
+Cache hit rate on repeated destinations
+
+
+
+≥40%
+
+
+
+
+
+User satisfaction (NPS, in-app surveys)
+
+
+
+≥ 8/10
+
+User-Centric Metrics
+
+
+
+
+
+Daily active trip planning users
+
+
+
+% of users successfully completing a trip plan
+
+
+
+% of users clicking affiliate "Book Now" links
+
+Business Metrics
+
+
+
+
+
+Affiliate revenue per session
+
+
+
+Reduction in external API costs via caching
+
+
+
+Trip plan volume growth
+
+Technical Metrics
+
+
+
+
+
+Agent service uptime (>99.9%)
+
+
+
+Error/timeout rates per agent
+
+
+
+API endpoint latency metrics
+
+Tracking Plan
+
+
+
+
+
+TripPlan generation events
+
+
+
+Section regeneration usage
+
+
+
+Booking link clicks (by section)
+
+
+
+API failures and retries (per agent)
+
+
+
+User deletions/data exports
+
+
+
+Technical Considerations
+
+Technical Needs
+
+
+
+
+
+Modular backend microservices per agent (itinerary, hotel, car, restaurant).
+
+
+
+REST+async orchestration with API Gateway, persistent store, and Redis cache.
+
+
+
+Web/mobile app as client, leveraging backend APIs.
+
+
+
+Integration with third-party APIs (maps, hotels, car, restaurants).
+
+Integration Points
+
+
+
+
+
+Google Maps Routes API (routing).
+
+
+
+Booking.com/Hotels.com API (hotels).
+
+
+
+Kayak/RapidAPI (car rental).
+
+
+
+Yelp Fusion API (restaurants).
+
+
+
+JWT authentication provider.
+
+
+
+Redis for caching.
+
+
+
+Analytics/event tracker system.
+
+Data Storage & Privacy
+
+
+
+
+
+PII stored encrypted at rest; only minimal fields (name, email, preferences).
+
+
+
+Trips and analytics stored as JSON payloads, subject to expiry or deletion.
+
+
+
+Full GDPR/CCPA flows: user export, right to be forgotten cascades.
+
+
+
+No payment data storage; affiliate handling only.
+
+Scalability & Performance
+
+
+
+
+
+Independent vertical/horizontal scaling of each agent microservice.
+
+
+
+Orchestrator autoscales by API queue.
+
+
+
+Redis used for intensive short-lived caching.
+
+
+
+Async job queue for regeneration/long-running tasks.
+
+Potential Challenges
+
+
+
+
+
+Handling sparse data (small towns, dietary edge cases) gracefully.
+
+
+
+Managing API quota/rate limits and cost for external providers.
+
+
+
+Maintaining strict user data separation and compliance logging.
+
+
+
+Ensuring all agent microservices recover cleanly from timeouts/errors.
+
+
+
+Milestones & Sequencing
+
+Project Estimate
+
+
+
+
+
+Medium: 2–4 weeks for MVP production implementation.
+
+Team Size & Composition
+
+
+
+
+
+Small team: 1–2 core engineers + 1 product/designer.
+
+
+
+
+
+Engineer: backend + integrations + orchestration.
+
+
+
+Product/Design: flows, contracts, QA UX.
+
+Suggested Phases
+
+Phase 1: Core System & Orchestrator (1 week)
+
+
+
+
+
+Deliverables: Orchestrator agent, core API framework, working itinerary agent with Google Maps routing.
+
+
+
+Dependencies: Solid endpoint schemas, authentication in place.
+
+Phase 2: Hotel, Car Rental, and Restaurant Agents (1 week)
+
+
+
+
+
+Deliverables: Standalone Hotel, Car, and Restaurant agents, per API contract, with fallback and ranking logic.
+
+
+
+Dependencies: Itinerary agent and orchestrator APIs; affiliate keys.
+
+Phase 3: Persistence, Caching, Analytics, Compliance (0.5–1 week)
+
+
+
+
+
+Deliverables: Redis-backed caching, persistent storage, analytics event pipeline, GDPR endpoints.
+
+
+
+Dependencies: Phase 1-2 endpoints live.
+
+Phase 4: UI Polish, Error States, PDF Export (0.5 week)
+
+
+
+
+
+Deliverables: Detailed warning/retry flows, trip export features, UX polish and accessibility.
+
+
+
+Dependencies: All agents functional.
+
+
+
+Overview & Design Principles
+
+This AI-powered trip planner utilizes a multi-agent microservice architecture. The core principles:
+
+
+
+
+
+Parallel Agent Execution: Orchestrator issues asynchronous calls; sub-agents (itinerary, hotel, car, restaurant) operate in parallel.
+
+
+
+Independent Agent Scalability: Each agent can scale independently, optimizing for API rate limits and cost.
+
+
+
+Graceful Degradation: If data is unavailable (e.g., a rural area with poor hotel options), partial plans are returned, each section transparently marked.
+
+
+
+Sub-10s Latency (P95): All plans targeted to complete in under 10 seconds, with individual agent timeouts and Promises.
+
+
+
+GDPR/CCPA Compliance: User info is encrypted; export/delete endpoints present; no payment/PCI data stored.
+
+This document sets exact contracts, schemas, and operational logic for Claude to implement a robust, production-grade trip planning platform.
+
+
+
+System Architecture Diagram
+
+[ Client (Web/Mobile) ]
+         |
+         v
+   [ API Gateway ]
+         |
+         v
+ [ Orchestrator Agent ]
+         |
+         +---------------------------+
+         |            |              |
+ [Itinerary]  [Hotel]   [Car Rental] [Restaurant]
+   Agent       Agent       Agent        Agent
+         |            |              | 
+       [External APIs: Google Maps, Booking.com, Kayak, Yelp]
+         |
+         v
+[ User Profile Service ]   [ Redis Caching Layer ]   [Analytics/Event Tracker]
+                                   ^          |
+                                   |          v
+         [Cache/Session Storage] <-------------+
+
+
+
+
+
+Fan-out/Fan-in: Orchestrator asynchronously fans out to all 4 sub-agents, collects their responses, runs synthesis, returns unified TripPlan.
+
+
+
+Data Flows: User profile, caching, analytics/event logging are off main execution path but essential.
+
+
+
+Edge Handling: Missing agent data is always flagged on return, partials allowed except itinerary.
+
+
+
+Orchestrator Agent — Full Specification
+
+Responsibilities:
+
+
+
+
+
+Validate and normalize input; assign UUID v4 trip_id.
+
+
+
+Fan-out to: ItineraryAgent.plan() ⇒ HotelAgent.recommend(), CarRentalAgent.find(), RestaurantAgent.recommend() (after itinerary is ready).
+
+
+
+Apply 8s aggregate timeout, return partials with friendly messages if delayed.
+
+
+
+Synthesize all agent results into unified TripPlan JSON; store in DB; emit analytics event.
+
+Client-to-Orchestrator Input JSON:
+
+{
+  "trip_id": "string|null",
+  "user_id": "string",
+  "start_location": {"name": "string", "lat": "float", "lng": "float"},
+  "destinations": [
+    {"name": "string", "lat": "float", "lng": "float", "arrival_date": "YYYY-MM-DD", "departure_date": "YYYY-MM-DD"}
+  ],
+  "travelers": {"adults": "int", "children": "int"},
+  "budget": {"hotel_per_night_min": "float", "hotel_per_night_max": "float", "currency": "string"},
+  "dietary_preferences": ["VEGAN"|"VEGETARIAN"|"GLUTEN_FREE"|"HALAL"|"NONE"],
+  "traveler_type": "SOLO"|"FAMILY",
+  "language": "string"
+}
+
+TripPlan Output JSON:
+
+{
+  "trip_id": "string",
+  "generated_at": "ISO timestamp",
+  "itinerary": [DayPlan],
+  "car_rental": CarRentalRecommendation,
+  "meta": {
+    "total_days": "int",
+    "total_distance_km": "float",
+    "estimated_total_cost": "float"
+  }
+}
+
+Error Handling: Any sub-agent timeout/failure, mark its section as {status: 'unavailable', reason: string} in TripPlan, never fail whole plan except for Itinerary.
+
+
+
+Itinerary Planning Agent — Full Specification
+
+Responsibilities:
+
+
+
+
+
+Receives start_location, destinations[], and dates.
+
+
+
+Calls Google Maps Routes API to order and route stops, optimizing for travel time and honoring user date constraints.
+
+
+
+Allocates time per destination based on attraction density; flags if any trip segment >4h driving.
+
+Input JSON:
+
+{
+  "trip_id": "string",
+  "start_location": {...},
+  "destinations": [{...}],
+  "dates": ["YYYY-MM-DD"]
+}
+
+Output: [DayPlan]
+
+{
+  "day_number": "int",
+  "date": "YYYY-MM-DD",
+  "from_location": {...},
+  "to_location": {...},
+  "drive_time_minutes": "int",
+  "distance_km": "float",
+  "highlights": ["string"],
+  "recommended_overnight_location": {...}
+}
+
+Driving Edge-case Handling:
+
+
+
+
+
+If drive_time_minutes > 240, flag for synthesis step/suggest split.
+
+Example Mapping API Call:
+
+GET /maps/route
+?origin=lat,lng
+&waypoints=lat1,lng1|lat2,lng2|...
+&destination=latN,lngN
+&mode=driving
+
+Expects legs[].duration, legs[].distance, steps.
+
+
+
+Hotel Recommendation Agent — Full Specification
+
+Responsibilities:
+
+
+
+
+
+For each DayPlan's recommended_overnight_location, query hotel API with:
+
+
+
+
+
+4+ star rating
+
+
+
+Within 30–45 min drive
+
+
+
+In user’s budget, safe/hygienic area, staff score
+
+Input:
+
+{
+  "trip_id": "string",
+  "overnight_locations": [
+    {"day_number": "int", "location": {...}, "date": "YYYY-MM-DD"}
+  ],
+  "budget": {"min": "float", "max": "float", "currency": "string"}
+}
+
+Output: [HotelRecommendation]
+
+{
+  "day_number": "int",
+  "primary": Hotel,
+  "alternates": [Hotel]
+}
+
+Hotel Object:
+
+{
+  "hotel_id": "string",
+  "name": "string",
+  "star_rating": "float",
+  "price_per_night": "float",
+  "currency": "string",
+  "distance_from_region_mins": "int",
+  "location": {"address": "string", "lat": "float", "lng": "float"},
+  "safety_score": "float",
+  "hygiene_score": "float",
+  "staff_score": "float",
+  "composite_score": "float",
+  "booking_url": "string",
+  "affiliate_tag": "string"
+}
+
+Ranking Formula:
+
+composite_score = 0.35 * value_score + 0.25 * safety_score + 0.20 * hygiene_score + 0.20 * staff_score
+
+Fallback: 45→60 min then nearest, with warning/explanation.
+
+
+
+Car Rental Agent — Full Specification
+
+Responsibilities:
+
+
+
+
+
+Identify primary pickup at/near start; if not, first major destination within 30km.
+
+
+
+Recommended brands only (Hertz, Enterprise, Avis, Budget, Europcar, Sixt, National, Alamo).
+
+
+
+SOLO → compact/standard; FAMILY → SUV/minivan. Optimize for lowest daily rate.
+
+Input:
+
+{
+  "trip_id": "string",
+  "start_location": {...},
+  "total_days": "int",
+  "traveler_type": "SOLO"|"FAMILY",
+  "travelers": {"adults": "int", "children": "int"}
+}
+
+Output: CarRentalRecommendation
+
+{
+  "provider_name": "string",
+  "vehicle_class": "string",
+  "vehicle_description": "string",
+  "pickup_location": {"name": "string", "address": "string", "lat": "float", "lng": "float"},
+  "daily_rate": "float",
+  "currency": "string",
+  "total_estimated_cost": "float",
+  "booking_url": "string",
+  "affiliate_tag": "string",
+  "alternate_providers": [CarRental]
+}
+
+Edge Case: If missing at start, show nearest (≤30km); flag to user.
+
+
+
+Restaurant Recommendation Agent — Full Specification
+
+Responsibilities:
+
+
+
+
+
+For each DayPlan segment, find 1–2 along-route restaurants matching dietary prefs, within 5km path (expand to 15km if needed).
+
+
+
+Ranking formula: 
+
+restaurant_score = 0.40 * rating + 0.30 * value_score + 0.30 * route_proximity_score
+
+
+
+If dietary compliance fails, return best alternative with disclosure.
+
+Input:
+
+{
+  "trip_id": "string",
+  "day_plans": [{"day_number": "int", "from_location": {...}, "to_location": {...}, "date": "YYYY-MM-DD"}],
+  "dietary_preferences": ["enum"]
+}
+
+Output: [RestaurantRecommendation]
+
+{
+  "day_number": "int",
+  "recommendations": [Restaurant]
+}
+
+Restaurant Object:
+
+{
+  "restaurant_id": "string",
+  "name": "string",
+  "cuisine_type": "string",
+  "dietary_tags": ["enum"],
+  "rating": "float",
+  "price_range": "BUDGET"|"MID"|"PREMIUM",
+  "distance_from_route_km": "float",
+  "location": {"address": "string", "lat": "float", "lng": "float"},
+  "open_hours": "string",
+  "booking_url": "string"
+}
+
+Edge Case: Flag if beyond 5km/15km or no dietary match.
+
+
+
+Agent Communication & Orchestration Pattern
+
+Pattern Steps:
+
+
+
+
+
+Client sends POST /api/v1/trips/plan (input schema above).
+
+
+
+Orchestrator normalizes input, generates trip_id (UUID v4), persists session.
+
+
+
+Orchestrator first awaits ItineraryAgent.plan() (critical path).
+
+
+
+Once DayPlans ready, fan out in parallel (Promise.all/equivalent) to:
+
+
+
+
+
+HotelAgent.recommend() (needs overnight_locations)
+
+
+
+CarRentalAgent.find()
+
+
+
+RestaurantAgent.recommend() (needs day_plans)
+
+
+
+Orchestrator waits up to 8s for all.
+
+
+
+Synthesis: merge results into TripPlan, marking partials/unavailable as needed.
+
+
+
+Store in DB, emit trip_plan_completed event.
+
+
+
+Return TripPlan to client.
+
+
+
+If sub-agent fails/times out, partial response: {status: "unavailable", reason: string}
+
+
+
+API Endpoints
+
+
+
+
+
+
+
+Method
+
+
+
+Path
+
+
+
+Auth
+
+
+
+Request
+
+
+
+Response / Error Codes
+
+
+
+
+
+POST
+
+
+
+/api/v1/trips/plan
+
+
+
+JWT
+
+
+
+TripPlan Input JSON
+
+
+
+200 TripPlan / 400,401,503
+
+
+
+
+
+GET
+
+
+
+/api/v1/trips/{trip_id}
+
+
+
+JWT
+
+
+
+n/a
+
+
+
+200 TripPlan / 401,404
+
+
+
+
+
+PUT
+
+
+
+/api/v1/trips/{trip_id}/regenerate
+
+
+
+JWT
+
+
+
+{section, day_number?}
+
+
+
+200 TripPlan / 401,404,503
+
+
+
+
+
+GET
+
+
+
+/api/v1/trips/{trip_id}/export
+
+
+
+JWT
+
+
+
+n/a
+
+
+
+200 PDF / 401,404
+
+
+
+
+
+POST
+
+
+
+/api/v1/users/preferences
+
+
+
+JWT
+
+
+
+{dietary_prefs, traveler_type}
+
+
+
+200 OK / 400,401
+
+
+
+
+
+GET
+
+
+
+/api/v1/users/trips
+
+
+
+JWT
+
+
+
+n/a
+
+
+
+200 [TripSummary] / 401
+
+Error Codes:
+
+
+
+
+
+400 Bad Input, 401 Unauthorized, 404 Not Found, 503 Agent Unavailable
+
+
+
+Data Models
+
+Users Table
+
+
+
+
+
+
+
+Field
+
+
+
+Type
+
+
+
+
+
+user_id (PK)
+
+
+
+String
+
+
+
+
+
+email
+
+
+
+String
+
+
+
+
+
+name
+
+
+
+String
+
+
+
+
+
+traveler_type
+
+
+
+Enum
+
+
+
+
+
+dietary_preferences
+
+
+
+[Enum]
+
+
+
+
+
+created_at
+
+
+
+Timestamp
+
+
+
+
+
+updated_at
+
+
+
+Timestamp
+
+Trips Table
+
+
+
+
+
+
+
+Field
+
+
+
+Type
+
+
+
+
+
+trip_id (PK)
+
+
+
+String
+
+
+
+
+
+user_id (FK)
+
+
+
+String
+
+
+
+
+
+status
+
+
+
+Enum
+
+
+
+
+
+input_payload
+
+
+
+JSON
+
+
+
+
+
+output_payload
+
+
+
+JSON
+
+
+
+
+
+created_at
+
+
+
+Timestamp
+
+
+
+
+
+expires_at
+
+
+
+Timestamp
+
+Events Table (Analytics)
+
+
+
+
+
+
+
+Field
+
+
+
+Type
+
+
+
+
+
+event_id (PK)
+
+
+
+String
+
+
+
+
+
+trip_id (FK)
+
+
+
+String
+
+
+
+
+
+user_id (FK)
+
+
+
+String
+
+
+
+
+
+event_name
+
+
+
+String
+
+
+
+
+
+event_properties
+
+
+
+JSON
+
+
+
+
+
+timestamp
+
+
+
+Timestamp
+
+Cache Table (Redis)
+
+
+
+
+
+
+
+Field
+
+
+
+Type
+
+
+
+
+
+cache_key
+
+
+
+Hash
+
+
+
+
+
+cached_response
+
+
+
+JSON
+
+
+
+
+
+ttl
+
+
+
+Int
+
+Relationships: Users 1:N Trips, Trips 1:N Events
+
+
+
+External API Integration Contracts
+
+
+
+
+
+Google Maps Routes API
+
+
+
+
+
+Endpoint: /directions/json
+
+
+
+Auth: API Key
+
+
+
+Request: origin, waypoints[], destination, mode=driving
+
+
+
+Response: legs[].duration, legs[].distance, steps
+
+
+
+Retry: exponential backoff, max 3 retries, 3s timeout
+
+
+
+TTL for cache: 60 min
+
+
+
+Hotel API (Booking.com or Hotels.com)
+
+
+
+
+
+Auth: API Key/Affiliate Token
+
+
+
+Request: lat/lng, radius_km, check_in, check_out, min_rating, price_min, price_max, currency
+
+
+
+Response: name, star_rating, price, review summaries (for scores), booking URL
+
+
+
+Retry: up to 3 tries, 3s timeout per call, 15min cache TTL
+
+
+
+Car Rental API (Kayak or RapidAPI)
+
+
+
+
+
+Auth: API Key
+
+
+
+Request: pickup_location, pickup_date, return_date, vehicle_class
+
+
+
+Response: provider, vehicle_type, rate, booking_url
+
+
+
+Same retry/timeout/cache as above (15 min TTL)
+
+
+
+Restaurant API (Yelp Fusion)
+
+
+
+
+
+Auth: API Key
+
+
+
+Request: lat/lng, radius, categories (from dietary), sort_by=rating
+
+
+
+Response: name, dietary_tags, rating, distance, booking_url
+
+
+
+3x retry/backoff, 3s per call, 30 min cache TTL
+
+
+
+Caching Strategy
+
+
+
+
+
+Redis as the caching layer.
+
+
+
+Cache Key: {agent_name}:{hash(query_params)}
+
+
+
+TTLs:
+
+
+
+
+
+ItineraryAgent — 60 min
+
+
+
+HotelAgent — 15 min
+
+
+
+CarRentalAgent — 15 min
+
+
+
+RestaurantAgent — 30 min
+
+
+
+Invalidation: On PUT /regenerate, bust that section's cache.
+
+
+
+Hit Rate Target: ≥40% on popular/trending routes.
+
+
+
+Cache Warming: Pre-compute top 50 destinations during low-traffic windows.
+
+
+
+Security & Compliance
+
+
+
+
+
+Authentication: JWT Bearer tokens, 24h expiry, refresh support.
+
+
+
+Authorization: Users only access own trips/data.
+
+
+
+API Gateway: Limit 100 req/min/user; DDoS protection enabled.
+
+
+
+Encryption: All PII (user, trip linkage) encrypted at rest (AES-256); in-transit encryption (TLS 1.3).
+
+
+
+GDPR/CCPA: Endpoints for data export and right-to-be-forgotten; deletion will cascade across all user trip and event data.
+
+
+
+Affiliate Compliance: No payment processing—redirect to partners only; zero PCI exposure.
+
+
+
+Audit Logging: All agent and external API calls are logged via input/output hash (no PII in logs).
+
+
+
+Error Handling & Graceful Degradation
+
+
+
+
+
+Agent Level: External API calls wrapped in try/catch; up to 3 attempts (exponential backoff: 200ms, 400ms, 800ms).
+
+
+
+On repeat failure, return {status: 'UNAVAILABLE', reason, fallback_message}.
+
+
+
+Orchestrator: If ItineraryAgent fails, reject whole request (critical path). Otherwise, partial TripPlan with unavailable sections and explanatory reasons. Sparse hotel/resto — widen search area, flag as necessary.
+
+
+
+Client/UI: Inline warning cards for unavailable sections; “Retry” button allows user to refresh any failed segment.
+
+
+
+Performance Targets & Scalability
+
+
+
+
+
+End-to-end TripPlan generation: <10s (P95).
+
+
+
+Sub-agent times: Itinerary: <2s; Hotel: <5s; Car: <4s; Restaurant: <4s (parallelized after itinerary).
+
+
+
+User Load: 1,000 concurrent users (launch), up to 10,000 (6 mo).
+
+
+
+Deployment: Each agent as independent, horizontally-scalable microservice. Orchestrator auto-scales.
+
+
+
+Infra: API Gateway → Load Balancer → Orchestrator → (Agent services)
+
+
+
+Async Job Queue: All regeneration handled out-of-band to keep main thread <10s.
+

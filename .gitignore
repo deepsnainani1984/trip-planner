@@ -5,3 +5,11 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+
+# Local env files (may hold real keys)
+.env.*
+!.env.example
+
+node_modules/
+.DS_Store
+.cache/

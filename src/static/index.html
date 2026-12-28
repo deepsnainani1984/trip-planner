@@ -17,6 +17,14 @@
     .prose p { margin: 0.5rem 0; line-height: 1.6; }
     .cursor::after { content: "▋"; animation: blink 1s step-end infinite; }
     @keyframes blink { 50% { opacity: 0; } }
+    .tab-btn { transition: all 0.15s; }
+    .tab-btn.active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+    .tab-btn.inactive { border-bottom: 2px solid transparent; color: #6b7280; }
+    .tab-btn.inactive:hover { color: #374151; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .tab-btn.loading::after { content: " ⟳"; display: inline-block; animation: spin 1s linear infinite; }
+    .tab-btn.done::after { content: " ✅"; }
   </style>
 </head>
 <body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
@@ -133,7 +141,20 @@
         <h2 class="text-lg font-semibold text-gray-800">✨ Your Trip Plan</h2>
         <button onclick="resetForm()" class="text-sm text-blue-600 hover:underline">Plan another trip</button>
       </div>
-      <div id="result-content" class="prose text-gray-800 text-sm leading-relaxed cursor"></div>
+
+      <!-- Tabs -->
+      <div class="flex border-b border-gray-200 mb-4 gap-1">
+        <button id="tab-btn-itinerary" onclick="switchTab('itinerary')" class="tab-btn inactive px-4 py-2 text-sm">🗺️ Itinerary</button>
+        <button id="tab-btn-hotels" onclick="switchTab('hotels')" class="tab-btn inactive px-4 py-2 text-sm">🏨 Hotels</button>
+        <button id="tab-btn-car_rental" onclick="switchTab('car_rental')" class="tab-btn inactive px-4 py-2 text-sm">🚗 Car Rental</button>
+        <button id="tab-btn-restaurants" onclick="switchTab('restaurants')" class="tab-btn inactive px-4 py-2 text-sm">🍽️ Restaurants</button>
+      </div>
+
+      <!-- Tab panels -->
+      <div id="tab-itinerary" class="hidden prose text-gray-800 text-sm leading-relaxed"></div>
+      <div id="tab-hotels" class="hidden prose text-gray-800 text-sm leading-relaxed"></div>
+      <div id="tab-car_rental" class="hidden prose text-gray-800 text-sm leading-relaxed"></div>
+      <div id="tab-restaurants" class="hidden prose text-gray-800 text-sm leading-relaxed"></div>
     </div>
 
   </main>
@@ -143,9 +164,28 @@
     const submitBtn = document.getElementById('submit-btn');
     const progressCard = document.getElementById('progress-card');
     const resultCard = document.getElementById('result-card');
-    const resultContent = document.getElementById('result-content');
     const statusMsg = document.getElementById('status-msg');
-    let rawText = '';
+
+    const TABS = ['itinerary', 'hotels', 'car_rental', 'restaurants'];
+    let rawText = {};
+    let activeTab = null;
+
+    function switchTab(id) {
+      TABS.forEach(t => {
+        const panel = document.getElementById('tab-' + t);
+        const btn = document.getElementById('tab-btn-' + t);
+        if (t === id) {
+          panel.classList.remove('hidden');
+          btn.classList.add('active');
+          btn.classList.remove('inactive');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('active');
+          btn.classList.add('inactive');
+        }
+      });
+      activeTab = id;
+    }
 
     function setAgentsDone() {
       ['s-itinerary','s-hotels','s-rentals','s-restaurants'].forEach(id => {
@@ -156,14 +196,20 @@
     }
 
     function resetForm() {
-      rawText = '';
+      rawText = {};
+      activeTab = null;
       resultCard.classList.add('hidden');
       progressCard.classList.add('hidden');
       document.getElementById('form-card').classList.remove('hidden');
       submitBtn.disabled = false;
       submitBtn.textContent = '✈️ Plan My Trip';
-      resultContent.innerHTML = '';
-      resultContent.classList.add('cursor');
+      TABS.forEach(t => {
+        document.getElementById('tab-' + t).innerHTML = '';
+        document.getElementById('tab-' + t).classList.remove('active');
+        const btn = document.getElementById('tab-btn-' + t);
+        btn.classList.remove('active', 'loading', 'done');
+        btn.classList.add('inactive');
+      });
       ['s-itinerary','s-hotels','s-rentals','s-restaurants'].forEach(id => {
         const el = document.getElementById(id);
         el.classList.add('spinner');
@@ -223,15 +269,35 @@
               statusMsg.textContent = event.message;
               progressCard.classList.add('hidden');
               resultCard.classList.remove('hidden');
-              rawText = '';
+              rawText = {};
+            } else if (event.type === 'section_start') {
+              rawText[event.section] = '';
+              const btn = document.getElementById('tab-btn-' + event.section);
+              btn.classList.add('loading');
+              // Auto-switch to first tab when it starts
+              if (!activeTab) switchTab(event.section);
             } else if (event.type === 'chunk') {
-              rawText += event.text;
-              resultContent.innerHTML = marked.parse(rawText);
+              rawText[event.section] = (rawText[event.section] || '') + event.text;
+              const panel = document.getElementById('tab-' + event.section);
+              panel.innerHTML = marked.parse(rawText[event.section]);
+              // Auto-switch to currently streaming tab if user hasn't manually selected one
+              if (activeTab === event.section) {
+                // already on this tab, no action needed
+              }
+            } else if (event.type === 'section_done') {
+              const btn = document.getElementById('tab-btn-' + event.section);
+              btn.classList.remove('loading');
+              btn.classList.add('done');
+            } else if (event.type === 'section_error') {
+              document.getElementById('tab-btn-' + event.section).classList.remove('loading');
+              const note = document.createElement('p');
+              note.textContent = '⚠️ ' + event.message;
+              document.getElementById('tab-' + event.section).appendChild(note);
             } else if (event.type === 'error') {
               statusMsg.textContent = '❌ ' + event.message;
               progressCard.classList.remove('hidden');
             } else if (event.type === 'done') {
-              resultContent.classList.remove('cursor');
+              // all sections complete
             }
           }
         }

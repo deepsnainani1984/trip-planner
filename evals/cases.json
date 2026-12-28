@@ -1,0 +1,10 @@
+[
+  {"id": "miami-key-west", "why": "Found while using the app: Key West got 6 of 7 days", "start": "Miami Beach, FL, USA", "stops": ["Miami Beach, FL, USA", "Key West, FL, USA"], "days": [5, 2], "return": true},
+  {"id": "death-valley-sequoia", "why": "Found while using the app: long first and last drives", "start": "Fremont, CA, USA", "stops": ["Death Valley National Park, CA, USA", "Sequoia National Park, CA, USA"], "days": [2, 3], "return": true},
+  {"id": "utah-parks", "why": "Two parks close together", "start": "Las Vegas, NV, USA", "stops": ["Zion National Park, UT, USA", "Bryce Canyon National Park, UT, USA"], "days": [3, 2], "return": true},
+  {"id": "yellowstone-teton", "why": "Large parks with few towns", "start": "Salt Lake City, UT, USA", "stops": ["Grand Teton National Park, WY, USA", "Yellowstone National Park, WY, USA"], "days": [2, 4], "return": true},
+  {"id": "california-coast", "why": "Three stops, one way", "start": "San Francisco, CA, USA", "stops": ["Monterey, CA, USA", "Santa Barbara, CA, USA", "San Diego, CA, USA"], "days": [2, 1, 3], "return": false},
+  {"id": "smoky-mountains", "why": "Small towns", "start": "Nashville, TN, USA", "stops": ["Gatlinburg, TN, USA", "Asheville, NC, USA"], "days": [3, 2], "return": true},
+  {"id": "washington-parks", "why": "Unequal stays", "start": "Seattle, WA, USA", "stops": ["Olympic National Park, WA, USA", "Mount Rainier National Park, WA, USA"], "days": [4, 1], "return": true},
+  {"id": "lyon-paris-brussels", "why": "Outside the US, crosses a border", "start": "Lyon, France", "stops": ["Paris, France", "Brussels, Belgium"], "days": [3, 2], "return": false}
+]

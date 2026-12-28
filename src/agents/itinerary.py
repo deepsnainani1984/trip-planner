@@ -1,90 +1,92 @@
-import json
 import asyncio
-import google.generativeai as genai
+
 import googlemaps
+import httpx
+from google import genai
+
+from ..places import apply_attractions, describe_attractions, find_attractions
+from ..routes import get_leg
+from ..schedule import apply_schedule, build_schedule, describe_schedule, plan_stops
+from .llm import generate_json
 
 SYSTEM_PROMPT = """You are an expert travel route planner. Given real driving route data from Google Maps,
-create optimized day-by-day itineraries with specific activities and attractions at each stop.
+create optimized day-by-day itineraries with specific activities and alternatives at each stop.
 Always return valid JSON only, no markdown, no explanation outside the JSON."""
-
-
-async def _get_route_segment(gmaps: googlemaps.Client, origin: str, destination: str) -> dict:
-    """Get driving directions between two stops."""
-    try:
-        result = await asyncio.to_thread(
-            gmaps.directions, origin, destination, mode="driving"
-        )
-        if result:
-            leg = result[0]["legs"][0]
-            return {
-                "origin": origin,
-                "destination": destination,
-                "distance": leg["distance"]["text"],
-                "duration": leg["duration"]["text"],
-            }
-    except Exception:
-        pass
-    return {"origin": origin, "destination": destination, "distance": "N/A", "duration": "N/A"}
 
 
 async def plan_itinerary(
     gmaps: googlemaps.Client,
-    model: genai.GenerativeModel,
+    client: genai.Client,
     starting_point: str,
     destinations: list[str],
     start_date: str,
     end_date: str,
     num_travelers: int,
     traveler_type: str,
+    return_to_start: bool,
+    destination_days: list[int | None] | None = None,
 ) -> dict:
-    # Build all stops in order
-    all_stops = [starting_point] + destinations
+    all_stops = plan_stops(starting_point, destinations, return_to_start)
 
-    # Fetch real driving segments in parallel
-    segment_tasks = [
-        _get_route_segment(gmaps, all_stops[i], all_stops[i + 1])
-        for i in range(len(all_stops) - 1)
-    ]
-    segments = await asyncio.gather(*segment_tasks)
+    async with httpx.AsyncClient(timeout=10) as http:
+        places, *legs = await asyncio.gather(
+            find_attractions(gmaps, destinations, traveler_type),
+            *(get_leg(http, a, b) for a, b in zip(all_stops, all_stops[1:])),
+        )
 
-    route_info = "\n".join(
-        f"  {s['origin']} → {s['destination']}: {s['distance']}, {s['duration']} drive"
-        for s in segments
-    )
+    schedule = build_schedule(start_date, end_date, destinations, destination_days or [], legs)
 
-    prompt = f"""Using the real Google Maps route data below, plan an optimized day-by-day itinerary.
+    prompt = f"""Plan the activities for each day of this trip.
+Follow the SCHEDULE exactly: return one entry per scheduled day, in order, with exactly the slots listed.
+For each slot provide a PRIMARY activity and 2 ALTERNATIVE activities so travelers can choose.
+Choose every activity from REAL PLACES, using places at that day's stop, and put its reference in "place_ref".
+Do not repeat a place anywhere in the trip. Do not mention ratings in any text; they are added separately.
+Pick places that suit the time of day (for example, no daytime museums in the evening) and the travelers.
+For family trips never choose bars, nightclubs or adult shows.
+Do not state drive times or distances between stops in any text; they are added separately.
 
-REAL ROUTE DATA:
-{route_info}
+SCHEDULE:
+{describe_schedule(schedule)}
+
+REAL PLACES (Google Places):
+{describe_attractions(places)}
 
 TRIP DETAILS:
 - Starting point: {starting_point}
-- Destinations: {', '.join(destinations)}
+- Destinations: {'; '.join(destinations)}
 - Travel dates: {start_date} to {end_date}
 - Travelers: {num_travelers} ({traveler_type})
 
-Return ONLY a JSON object:
+Return ONLY a JSON object matching this EXACT schema:
 {{
-    "route_summary": "Brief overview of the route",
-    "total_distance": "Sum of all segments",
+    "route_summary": "Brief overview",
     "days": [
         {{
             "day": 1,
-            "date": "YYYY-MM-DD",
-            "location": "City/Region name",
-            "drive_from": "Previous stop or null",
-            "drive_distance": "from route data or null",
-            "drive_time": "from route data or null",
-            "activities": ["Specific attraction 1", "Activity 2", "Local tip 3"]
+            "slots": [
+                {{
+                    "time_of_day": "Morning",
+                    "primary": {{
+                        "place_ref": "P1",
+                        "name": "Name of that place",
+                        "description": "1 sentence description",
+                        "duration_hours": 2.5,
+                        "category": "Nature / Museum / Food / Adventure / Cultural",
+                        "tips": "Short practical tip"
+                    }},
+                    "alternatives": [
+                        {{ "place_ref": "P2", "...": "same fields as primary" }},
+                        {{ "place_ref": "P3", "...": "same fields as primary" }}
+                    ]
+                }},
+                {{ "time_of_day": "Afternoon", "...": "same fields as Morning" }},
+                {{ "time_of_day": "Evening", "...": "same fields as Morning" }}
+            ]
         }}
     ]
 }}"""
 
-    response = await model.generate_content_async(prompt)
-    text = response.text.strip()
-    if text.startswith("```"):
-        text = text.split("```")[1]
-        if text.startswith("json"):
-            text = text[4:]
-        text = text.strip()
-    return json.loads(text)
+    itinerary = await generate_json(client, SYSTEM_PROMPT, prompt, required_key="days")
+    apply_schedule(itinerary, schedule, legs)
+    apply_attractions(itinerary, places)
+    return itinerary

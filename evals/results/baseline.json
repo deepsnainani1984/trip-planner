@@ -1,0 +1,290 @@
+{
+  "label": "baseline",
+  "run_on": "2026-12-27",
+  "cases": 8,
+  "plans_completed": 8,
+  "totals": {
+    "Days spent at the stop the traveler asked for": [
+      33,
+      44
+    ],
+    "Drive times within 15% of Google's": [
+      10,
+      16
+    ],
+    "Activity exists and its rating is right": [
+      11,
+      44
+    ],
+    "Main activities not repeated": [
+      55,
+      55
+    ],
+    "Drive home is planned": [
+      4,
+      6
+    ]
+  },
+  "results": [
+    {
+      "id": "miami-key-west",
+      "seconds": 7.6,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          4,
+          7
+        ],
+        "Drive times within 15% of Google's": [
+          1,
+          1
+        ],
+        "Activity exists and its rating is right": [
+          1,
+          7
+        ],
+        "Main activities not repeated": [
+          7,
+          7
+        ],
+        "Drive home is planned": [
+          0,
+          1
+        ]
+      },
+      "days": [
+        "Miami Beach, FL [-]",
+        "Miami Beach, FL [N/A]",
+        "Key West, FL [3h 30min]",
+        "Key West, FL [N/A]",
+        "Key West, FL [N/A]",
+        "Key West, FL [N/A]",
+        "Key West, FL [N/A]"
+      ]
+    },
+    {
+      "id": "death-valley-sequoia",
+      "seconds": 7.0,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          1,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          0,
+          5
+        ],
+        "Main activities not repeated": [
+          5,
+          5
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Death Valley National Park, CA [5h 30min]",
+        "Death Valley National Park, CA [0h 0min]",
+        "Sequoia National Park, CA [5h 45min]",
+        "Sequoia National Park, CA [0h 45min]",
+        "Fremont, CA [3h 45min]"
+      ]
+    },
+    {
+      "id": "utah-parks",
+      "seconds": 11.4,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          4,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          1,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          2,
+          5
+        ],
+        "Main activities not repeated": [
+          10,
+          10
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Las Vegas, NV to Zion National Park (Springdale, UT) [2h 45min]",
+        "Zion National Park, UT [0h 0min]",
+        "Zion National Park to Bryce Canyon National Park, UT [1h 30min]",
+        "Bryce Canyon National Park, UT [0h 0min]",
+        "Bryce Canyon to Las Vegas, NV [4h 0min]"
+      ]
+    },
+    {
+      "id": "yellowstone-teton",
+      "seconds": 7.8,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          4,
+          6
+        ],
+        "Drive times within 15% of Google's": [
+          1,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          3,
+          6
+        ],
+        "Main activities not repeated": [
+          6,
+          6
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Salt Lake City, UT [-]",
+        "Grand Teton National Park, WY [5h 15min]",
+        "Grand Teton National Park, WY [-]",
+        "Yellowstone National Park, WY [1h 30min]",
+        "Yellowstone National Park, WY [-]",
+        "Salt Lake City, UT [3h 45min]"
+      ]
+    },
+    {
+      "id": "california-coast",
+      "seconds": 11.4,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          6
+        ],
+        "Drive times within 15% of Google's": [
+          3,
+          3
+        ],
+        "Activity exists and its rating is right": [
+          3,
+          6
+        ],
+        "Main activities not repeated": [
+          12,
+          12
+        ]
+      },
+      "days": [
+        "San Francisco, CA, USA [-]",
+        "Monterey, CA, USA [2h 10min]",
+        "Santa Barbara, CA, USA [4h 00min]",
+        "San Diego, CA, USA [3h 30min]",
+        "San Diego, CA, USA [-]",
+        "San Diego, CA, USA [-]"
+      ]
+    },
+    {
+      "id": "smoky-mountains",
+      "seconds": 5.8,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          4,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          1,
+          5
+        ],
+        "Main activities not repeated": [
+          5,
+          5
+        ],
+        "Drive home is planned": [
+          0,
+          1
+        ]
+      },
+      "days": [
+        "Nashville, TN [-]",
+        "Gatlinburg, TN [3h 30min]",
+        "Gatlinburg, TN [-]",
+        "Asheville, NC [2h 00min]",
+        "Asheville, NC [-]"
+      ]
+    },
+    {
+      "id": "washington-parks",
+      "seconds": 5.4,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          3,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          1,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          1,
+          5
+        ],
+        "Main activities not repeated": [
+          5,
+          5
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Seattle, WA [-]",
+        "Olympic National Park, WA [2h 15min]",
+        "Olympic National Park, WA [1h 00min]",
+        "Mount Rainier National Park, WA [3h 10min]",
+        "Seattle, WA [2h 00min]"
+      ]
+    },
+    {
+      "id": "lyon-paris-brussels",
+      "seconds": 5.5,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          4,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          0,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          0,
+          5
+        ],
+        "Main activities not repeated": [
+          5,
+          5
+        ]
+      },
+      "days": [
+        "Lyon, France [-]",
+        "Paris, France [N/A]",
+        "Paris, France [0h 0min]",
+        "Brussels, Belgium [N/A]",
+        "Brussels, Belgium [0h 0min]"
+      ]
+    }
+  ]
+}
