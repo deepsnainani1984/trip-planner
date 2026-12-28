@@ -69,7 +69,14 @@ def _locate(gmaps: googlemaps.Client, stop: str) -> dict:
         (c["short_name"] for c in details.get("address_components", []) if "country" in c["types"]), None
     )
     point = _where_visitors_go(gmaps, stop, found[0]["place_id"], details["geometry"]["location"])
-    return {"lat": round(point["lat"], 2), "lng": round(point["lng"], 2), "country": country}
+    return {
+        "lat": round(point["lat"], 2),
+        "lng": round(point["lng"], 2),
+        "country": country,
+        "pin": details["geometry"]["location"],
+        "name": found[0]["name"],
+        "is_hotel": "lodging" in found[0].get("types", []),
+    }
 
 
 def _where_visitors_go(gmaps: googlemaps.Client, stop: str, place_id: str, pin: dict) -> dict:
@@ -83,14 +90,14 @@ def _where_visitors_go(gmaps: googlemaps.Client, stop: str, place_id: str, pin: 
         r for r in results
         if r.get("place_id") != place_id
         and "lodging" not in r.get("types", [])
-        and _distance_km(pin, r["geometry"]["location"]) < 100
+        and distance_km(pin, r["geometry"]["location"]) < 100
     ]
     if not nearby:
         return pin
     return max(nearby, key=lambda r: r.get("user_ratings_total", 0))["geometry"]["location"]
 
 
-def _distance_km(a: dict, b: dict) -> float:
+def distance_km(a: dict, b: dict) -> float:
     north = (a["lat"] - b["lat"]) * 111
     east = (a["lng"] - b["lng"]) * 111 * math.cos(math.radians(a["lat"]))
     return math.hypot(north, east)
@@ -254,43 +261,52 @@ def busyness(day: date, place: dict, holidays: dict[date, str]) -> tuple[float, 
 
 # ─── Ranking ─────────────────────────────────────────────────────────────────
 
+def evaluate(
+    request: BestTimeRequest,
+    places: list[dict],
+    climates: list[list[dict]],
+    holidays: dict[str | None, dict[date, str]],
+    start: date,
+) -> dict:
+    """Score one start date, weighing each day by the stop it is spent at."""
+    stops = stop_per_day(request.days, len(places), request.destination_days or [])
+    weather_weight = WEATHER_WEIGHT[request.priority]
+    days, busy, reasons = [], [], []
+    for offset, stop in enumerate(stops):
+        day = start + timedelta(days=offset)
+        days.append(climates[stop][_day_index(day)])
+        level, reason = busyness(day, places[stop], holidays.get(places[stop]["country"], {}))
+        busy.append(level)
+        if reason and reason not in reasons:
+            reasons.append(reason)
+    by_stop = {i: [d for d, s in zip(days, stops) if s == i] for i in sorted(set(stops))}
+    # One miserable stop spoils a trip, so the worst stop counts as much as the average.
+    average = sum(d["quality"] for d in days) / len(days)
+    worst = min(sum(d["quality"] for d in stay) / len(stay) for stay in by_stop.values())
+    weather = 100 * (average + worst) / 2
+    quiet = 100 * (1 - sum(busy) / len(busy))
+    return {
+        "start_date": start,
+        "end_date": start + timedelta(days=request.days - 1),
+        "score": weather_weight * weather + (1 - weather_weight) * quiet,
+        "weather_score": round(weather),
+        "quiet_score": round(quiet),
+        "stops": [_describe_stop(request.destinations[i], stay) for i, stay in by_stop.items()],
+        "busy_periods": reasons,
+    }
+
+
 def rank(
     request: BestTimeRequest,
     places: list[dict],
     climates: list[list[dict]],
     holidays: dict[str | None, dict[date, str]],
 ) -> list[dict]:
-    """Best non-overlapping date ranges, weighing each day by the stop it is spent at."""
-    stops = stop_per_day(request.days, len(places), request.destination_days or [])
-    weather_weight = WEATHER_WEIGHT[request.priority]
-    options = []
-    for shift in range((request.latest - request.earliest).days - request.days + 2):
-        start = request.earliest + timedelta(days=shift)
-        days, busy, reasons = [], [], []
-        for offset, stop in enumerate(stops):
-            day = start + timedelta(days=offset)
-            days.append(climates[stop][_day_index(day)])
-            level, reason = busyness(day, places[stop], holidays.get(places[stop]["country"], {}))
-            busy.append(level)
-            if reason and reason not in reasons:
-                reasons.append(reason)
-        by_stop = {i: [d for d, s in zip(days, stops) if s == i] for i in sorted(set(stops))}
-        # One miserable stop spoils a trip, so the worst stop counts as much as the average.
-        average = sum(d["quality"] for d in days) / len(days)
-        worst = min(sum(d["quality"] for d in stay) / len(stay) for stay in by_stop.values())
-        weather = 100 * (average + worst) / 2
-        quiet = 100 * (1 - sum(busy) / len(busy))
-        options.append(
-            {
-                "start_date": start,
-                "end_date": start + timedelta(days=request.days - 1),
-                "score": weather_weight * weather + (1 - weather_weight) * quiet,
-                "weather_score": round(weather),
-                "quiet_score": round(quiet),
-                "stops": [_describe_stop(request.destinations[i], stay) for i, stay in by_stop.items()],
-                "busy_periods": reasons,
-            }
-        )
+    """Best date ranges that don't overlap."""
+    options = [
+        evaluate(request, places, climates, holidays, request.earliest + timedelta(days=shift))
+        for shift in range((request.latest - request.earliest).days - request.days + 2)
+    ]
     options.sort(key=lambda o: (-o["score"], o["start_date"]))
     best: list[dict] = []
     for option in options:
@@ -316,7 +332,8 @@ def _describe_stop(name: str, days: list[dict]) -> dict:
     }
 
 
-async def find_best_time(gmaps: googlemaps.Client, request: BestTimeRequest) -> dict:
+async def load_conditions(gmaps: googlemaps.Client, request: BestTimeRequest) -> dict:
+    """Look up everything needed to score any date in the range."""
     places = await asyncio.gather(*(asyncio.to_thread(_locate, gmaps, d) for d in request.destinations))
     countries = {p["country"] for p in places if p["country"]}
     years = range(request.earliest.year, request.latest.year + 1)
@@ -334,4 +351,13 @@ async def find_best_time(gmaps: googlemaps.Client, request: BestTimeRequest) -> 
         else:
             holidays[country].update(holiday_dates(result, country))
     notes = [f"Public holidays for {c} were unavailable, so crowds may be underestimated." for c in sorted(missing)]
-    return {"options": rank(request, places, climates, holidays), "notes": notes}
+    return {"places": places, "climates": climates, "holidays": holidays, "notes": notes}
+
+
+def pick_best(request: BestTimeRequest, conditions: dict) -> list[dict]:
+    return rank(request, conditions["places"], conditions["climates"], conditions["holidays"])
+
+
+async def find_best_time(gmaps: googlemaps.Client, request: BestTimeRequest) -> dict:
+    conditions = await load_conditions(gmaps, request)
+    return {"options": pick_best(request, conditions), "notes": conditions["notes"]}

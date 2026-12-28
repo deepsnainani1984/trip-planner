@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CloudSun, Loader2, Users } from 'lucide-react';
+import { PriceChecker } from './PriceChecker';
 import { DestinationTag } from './DestinationTagInput';
 
 interface Option {
@@ -29,11 +30,11 @@ function daysFromNow(days: number): string {
 }
 
 // Noon avoids the date shifting a day in time zones behind UTC.
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-const FIELD = 'w-full px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+export const FIELD = 'w-full px-2 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500';
 
 export function BestTimeFinder({ destinations, onChoose }: BestTimeFinderProps) {
   const chosenDays = destinations.reduce((sum, d) => sum + (d.days ?? 0), 0);
@@ -46,6 +47,8 @@ export function BestTimeFinder({ destinations, onChoose }: BestTimeFinderProps) 
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // What the options shown were based on, so prices are checked for the same trip.
+  const [searched, setSearched] = useState<Record<string, unknown>>({});
 
   const days = Number(length) || Math.max(chosenDays, destinations.length, destinations.every((d) => d.days) ? 1 : 7);
 
@@ -54,18 +57,19 @@ export function BestTimeFinder({ destinations, onChoose }: BestTimeFinderProps) 
     setError('');
     setOptions([]);
     setNotes([]);
+    const trip = {
+      destinations: destinations.map((d) => d.label),
+      destination_days: destinations.map((d) => d.days ?? null),
+      earliest,
+      latest,
+      days,
+      priority,
+    };
     try {
       const res = await fetch('/api/best-time', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          destinations: destinations.map((d) => d.label),
-          destination_days: destinations.map((d) => d.days ?? null),
-          earliest,
-          latest,
-          days,
-          priority,
-        }),
+        body: JSON.stringify(trip),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) {
@@ -73,6 +77,7 @@ export function BestTimeFinder({ destinations, onChoose }: BestTimeFinderProps) 
         const message = typeof detail === 'string' ? detail : detail?.[0]?.msg?.replace(/^Value error, /, '');
         throw new Error(message || 'Could not compare dates. Please try again.');
       }
+      setSearched(trip);
       setOptions(data.options);
       setNotes(data.notes);
     } catch (err: any) {
@@ -164,6 +169,9 @@ export function BestTimeFinder({ destinations, onChoose }: BestTimeFinderProps) 
           {' '}{notes.join(' ')}
           {' '}Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a>.
         </p>
+      )}
+      {options.length > 0 && (
+        <PriceChecker search={searched} onChoose={onChoose} />
       )}
     </div>
   );

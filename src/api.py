@@ -6,11 +6,15 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
+from fastapi.encoders import jsonable_encoder
+from google import genai
 import googlemaps
 from pydantic import BaseModel
 from typing import Optional
 
+from .agents.price_agent import PriceRequest, find_prices
 from .best_time import BestTimeError, BestTimeRequest, find_best_time
+from .prices import PriceError
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +234,32 @@ async def best_time(body: BestTimeRequest):
     except Exception:
         logger.exception("Best time search failed")
         raise HTTPException(status_code=502, detail="Could not compare dates right now. Please try again.")
+
+
+# ─── Price-checking agent ────────────────────────────────────────────────────
+
+@app.post("/api/best-prices")
+async def best_prices(body: PriceRequest):
+    gmaps = _get_gmaps()
+    if not os.environ.get("SERPAPI_API_KEY"):
+        raise HTTPException(status_code=503, detail="Price checking needs SERPAPI_API_KEY in .env.")
+
+    async def event_stream():
+        try:
+            client = genai.Client(api_key=os.environ["GOOGLE_API_KEY"])
+            async for event in find_prices(gmaps, client, body):
+                yield f"data: {json.dumps(jsonable_encoder(event))}\n\n"
+        except (BestTimeError, PriceError) as e:
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+        except Exception:
+            logger.exception("Price agent failed")
+            yield f"data: {json.dumps({'type': 'error', 'message': 'Could not check prices. Please try again.'})}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 # ─── Real-time Collaboration WebSocket ───────────────────────────────────────
