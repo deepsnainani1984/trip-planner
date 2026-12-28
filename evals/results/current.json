@@ -1,0 +1,290 @@
+{
+  "label": "current",
+  "run_on": "2026-12-27",
+  "cases": 8,
+  "plans_completed": 8,
+  "totals": {
+    "Days spent at the stop the traveler asked for": [
+      44,
+      44
+    ],
+    "Drive times within 15% of Google's": [
+      16,
+      16
+    ],
+    "Activity exists and its rating is right": [
+      40,
+      44
+    ],
+    "Main activities not repeated": [
+      105,
+      107
+    ],
+    "Drive home is planned": [
+      6,
+      6
+    ]
+  },
+  "results": [
+    {
+      "id": "miami-key-west",
+      "seconds": 14.1,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          7,
+          7
+        ],
+        "Drive times within 15% of Google's": [
+          1,
+          1
+        ],
+        "Activity exists and its rating is right": [
+          7,
+          7
+        ],
+        "Main activities not repeated": [
+          17,
+          19
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Miami Beach, FL, USA [-]",
+        "Miami Beach, FL, USA [-]",
+        "Miami Beach, FL, USA [-]",
+        "Miami Beach, FL, USA [-]",
+        "Miami Beach, FL, USA [-]",
+        "Key West, FL, USA [3h 32min]",
+        "Key West, FL, USA [3h 34min]"
+      ]
+    },
+    {
+      "id": "death-valley-sequoia",
+      "seconds": 8.9,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          5,
+          5
+        ],
+        "Main activities not repeated": [
+          10,
+          10
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Death Valley National Park, CA, USA [8h 10min]",
+        "Death Valley National Park, CA, USA [-]",
+        "Sequoia National Park, CA, USA [5h 49min]",
+        "Sequoia National Park, CA, USA [-]",
+        "Sequoia National Park, CA, USA [4h 1min]"
+      ]
+    },
+    {
+      "id": "utah-parks",
+      "seconds": 10.5,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          4,
+          5
+        ],
+        "Main activities not repeated": [
+          13,
+          13
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Zion National Park, UT, USA [2h 13min]",
+        "Zion National Park, UT, USA [-]",
+        "Zion National Park, UT, USA [-]",
+        "Bryce Canyon National Park, UT, USA [1h 29min]",
+        "Bryce Canyon National Park, UT, USA [3h 55min]"
+      ]
+    },
+    {
+      "id": "yellowstone-teton",
+      "seconds": 10.9,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          6,
+          6
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          5,
+          6
+        ],
+        "Main activities not repeated": [
+          13,
+          13
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Grand Teton National Park, WY, USA [4h 43min]",
+        "Grand Teton National Park, WY, USA [-]",
+        "Yellowstone National Park, WY, USA [6h 26min]",
+        "Yellowstone National Park, WY, USA [-]",
+        "Yellowstone National Park, WY, USA [-]",
+        "Yellowstone National Park, WY, USA [9h 7min]"
+      ]
+    },
+    {
+      "id": "california-coast",
+      "seconds": 10.6,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          6,
+          6
+        ],
+        "Drive times within 15% of Google's": [
+          3,
+          3
+        ],
+        "Activity exists and its rating is right": [
+          5,
+          6
+        ],
+        "Main activities not repeated": [
+          15,
+          15
+        ]
+      },
+      "days": [
+        "Monterey, CA, USA [2h]",
+        "Monterey, CA, USA [-]",
+        "Santa Barbara, CA, USA [3h 57min]",
+        "San Diego, CA, USA [3h 27min]",
+        "San Diego, CA, USA [-]",
+        "San Diego, CA, USA [-]"
+      ]
+    },
+    {
+      "id": "smoky-mountains",
+      "seconds": 9.0,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          5,
+          5
+        ],
+        "Main activities not repeated": [
+          12,
+          12
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Gatlinburg, TN, USA [3h 42min]",
+        "Gatlinburg, TN, USA [-]",
+        "Gatlinburg, TN, USA [-]",
+        "Asheville, NC, USA [1h 48min]",
+        "Asheville, NC, USA [4h 40min]"
+      ]
+    },
+    {
+      "id": "washington-parks",
+      "seconds": 9.0,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          4,
+          5
+        ],
+        "Main activities not repeated": [
+          12,
+          12
+        ],
+        "Drive home is planned": [
+          1,
+          1
+        ]
+      },
+      "days": [
+        "Olympic National Park, WA, USA [2h 6min]",
+        "Olympic National Park, WA, USA [-]",
+        "Olympic National Park, WA, USA [-]",
+        "Olympic National Park, WA, USA [-]",
+        "Mount Rainier National Park, WA, USA [4h 30min]"
+      ]
+    },
+    {
+      "id": "lyon-paris-brussels",
+      "seconds": 9.8,
+      "checks": {
+        "Days spent at the stop the traveler asked for": [
+          5,
+          5
+        ],
+        "Drive times within 15% of Google's": [
+          2,
+          2
+        ],
+        "Activity exists and its rating is right": [
+          5,
+          5
+        ],
+        "Main activities not repeated": [
+          13,
+          13
+        ]
+      },
+      "days": [
+        "Paris, France [4h 45min]",
+        "Paris, France [-]",
+        "Paris, France [-]",
+        "Brussels, Belgium [3h 34min]",
+        "Brussels, Belgium [-]"
+      ]
+    }
+  ]
+}

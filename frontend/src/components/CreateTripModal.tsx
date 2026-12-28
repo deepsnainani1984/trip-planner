@@ -37,8 +37,12 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
   useEffect(() => {
     if (initialData) {
       setTripName(initialData.name || '');
-      if (initialData.destination) {
-        setDestinations([{ id: `dest-${Date.now()}`, label: initialData.destination }]);
+      if (initialData.startingPoint) setStartingPoint(initialData.startingPoint);
+      if (initialData.travelerType === 'family') setTravelerType('family');
+      if (initialData.destinations) {
+        setDestinations(initialData.destinations.map((label, i) => ({
+          id: `dest-${Date.now()}-${i}`, label, days: initialData.destinationDays?.[i] ?? undefined,
+        })));
       }
     }
   }, [initialData]);
