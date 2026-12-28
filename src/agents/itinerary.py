@@ -5,15 +5,8 @@ import httpx
 from google import genai
 
 from ..places import apply_attractions, describe_attractions, find_attractions
-from ..routes import (
-    apply_legs,
-    format_distance,
-    format_duration,
-    free_slots,
-    get_leg,
-    is_heading_home,
-    plan_stops,
-)
+from ..routes import get_leg
+from ..schedule import apply_schedule, build_schedule, describe_schedule, plan_stops
 from .llm import generate_json
 
 SYSTEM_PROMPT = """You are an expert travel route planner. Given real driving route data from Google Maps,
@@ -31,6 +24,7 @@ async def plan_itinerary(
     num_travelers: int,
     traveler_type: str,
     return_to_start: bool,
+    destination_days: list[int | None] | None = None,
 ) -> dict:
     all_stops = plan_stops(starting_point, destinations, return_to_start)
 
@@ -40,35 +34,19 @@ async def plan_itinerary(
             *(get_leg(http, a, b) for a, b in zip(all_stops, all_stops[1:])),
         )
 
-    route_info = "\n".join(
-        f"  Leg {n}: {leg['origin']} → {leg['destination']}: "
-        + (
-            "drive time unavailable"
-            if leg["minutes"] is None
-            else f"{format_distance(leg['km'])}, {format_duration(leg['minutes'])} drive"
-        )
-        + (" (drive home, after that day's activities)" if is_heading_home(n, legs) else "")
-        + f". Slots that day: {', '.join(free_slots(leg, is_heading_home(n, legs))) or 'none'}"
-        for n, leg in enumerate(legs, 1)
-    )
+    schedule = build_schedule(start_date, end_date, destinations, destination_days or [], legs)
 
-    prompt = f"""Using the real Google Maps route data below, plan an optimized day-by-day itinerary.
-Give every day a Morning, an Afternoon and an Evening slot, except on driving days: there, use exactly the
-slots listed for that leg. Long drives on the first and last day are normal; do not avoid or split them.
-The travelers set off on day 1, so Leg 1 is always on day 1. Do not plan activities at the starting point.
-A drive home is always on the last day, and that day's location is the last destination.
+    prompt = f"""Plan the activities for each day of this trip.
+Follow the SCHEDULE exactly: return one entry per scheduled day, in order, with exactly the slots listed.
 For each slot provide a PRIMARY activity and 2 ALTERNATIVE activities so travelers can choose.
 Choose every activity from REAL PLACES, using places at that day's stop, and put its reference in "place_ref".
 Do not repeat a place anywhere in the trip. Do not mention ratings in any text; they are added separately.
 Pick places that suit the time of day (for example, no daytime museums in the evening) and the travelers.
 For family trips never choose bars, nightclubs or adult shows.
-Visit the stops in the order of the legs below. In "drive_legs", list the leg numbers driven that day
-([] if none). Every leg must appear on exactly one day.
-Leave time for each drive when choosing that day's activities.
 Do not state drive times or distances between stops in any text; they are added separately.
 
-REAL ROUTE DATA:
-{route_info}
+SCHEDULE:
+{describe_schedule(schedule)}
 
 REAL PLACES (Google Places):
 {describe_attractions(places)}
@@ -85,9 +63,6 @@ Return ONLY a JSON object matching this EXACT schema:
     "days": [
         {{
             "day": 1,
-            "date": "YYYY-MM-DD",
-            "location": "City/Region name",
-            "drive_legs": [1],
             "slots": [
                 {{
                     "time_of_day": "Morning",
@@ -112,6 +87,6 @@ Return ONLY a JSON object matching this EXACT schema:
 }}"""
 
     itinerary = await generate_json(client, SYSTEM_PROMPT, prompt, required_key="days")
-    apply_legs(itinerary, legs)
+    apply_schedule(itinerary, schedule, legs)
     apply_attractions(itinerary, places)
     return itinerary

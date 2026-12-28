@@ -42,6 +42,20 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
     }
   }, [initialData]);
 
+  const tripDays = startDate && endDate
+    ? Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86400000) + 1
+    : 7; // matches the default used when no dates are chosen
+  const chosenDays = destinations.reduce((sum, d) => sum + (d.days ?? 0), 0);
+  const autoStops = destinations.filter((d) => !d.days).length;
+  const daysLeft = tripDays - chosenDays;
+  const daysMessage = daysLeft < autoStops
+    ? `That's more than your ${tripDays}-day trip allows. Longer stays will be shortened.`
+    : autoStops > 0
+    ? `${daysLeft} of ${tripDays} days will be shared between the stops left on auto.`
+    : daysLeft > 0
+    ? `${daysLeft} of ${tripDays} days not assigned. They'll be added to your longest stay.`
+    : `All ${tripDays} days assigned.`;
+
   const canStep1 = tripName.trim() && startingPoint.trim() && destinations.length > 0;
 
   const addCollaborator = () => {
@@ -58,6 +72,7 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
       destination: destinations.map((d) => d.label).join(' • '),
       destinations: destinations.map((d) => d.label),
       startingPoint: startingPoint.trim(),
+      destinationDays: destinations.map((d) => d.days ?? null),
       returnToStart,
       startDate,
       endDate,
@@ -161,6 +176,9 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
                 <p className="text-xs text-gray-400 mt-1">
                   Type to search or pick from nearby suggestions · Press Enter or click + to add
                 </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  Staying at your starting point for a few days? Add it here as a destination too.
+                </p>
                 <label className="flex items-center gap-2 mt-2 text-sm text-gray-700">
                   <input
                     id="return-to-start-input"
@@ -200,6 +218,33 @@ export function CreateTripModal({ onClose, onCreate, initialData }: CreateTripMo
                   </div>
                 </div>
               </div>
+
+              {destinations.length > 0 && (
+                <div>
+                  <span className="block text-sm font-medium text-gray-700 mb-1">Days at each stop</span>
+                  <div className="space-y-1.5">
+                    {destinations.map((d) => (
+                      <label key={d.id} className="flex items-center justify-between gap-3 text-sm text-gray-700">
+                        <span className="truncate">{d.label}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="Auto"
+                          value={d.days ?? ''}
+                          onChange={(e) => {
+                            const days = Math.floor(Number(e.target.value));
+                            setDestinations(destinations.map((x) =>
+                              x.id === d.id ? { ...x, days: days >= 1 ? days : undefined } : x
+                            ));
+                          }}
+                          className="w-20 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">Stops are visited in this order. {daysMessage}</p>
+                </div>
+              )}
             </div>
           )}
 

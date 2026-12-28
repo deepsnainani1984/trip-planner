@@ -66,6 +66,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
                 num_travelers=request.num_travelers,
                 traveler_type=request.traveler_type,
                 return_to_start=request.return_to_start,
+                destination_days=request.destination_days,
             ),
             search_hotels(
                 gmaps, client,

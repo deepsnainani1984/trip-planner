@@ -232,6 +232,7 @@ export function TripDashboard({ trip, onTripUpdated }: TripDashboardProps) {
       budget_min_per_night: trip.budgetMin ?? null,
       budget_max_per_night: trip.budgetMax ?? null,
       dietary_preferences: trip.dietary || [],
+      destination_days: trip.destinationDays ?? null,
       return_to_start: trip.returnToStart ?? true,
     };
 

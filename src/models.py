@@ -13,3 +13,6 @@ class TripRequest(BaseModel):
     budget_max_per_night: Optional[int] = Field(default=None, description="Maximum hotel budget per night in USD")
     dietary_preferences: list[str] = Field(default_factory=list, description="e.g. ['vegan', 'gluten-free']")
     return_to_start: bool = Field(default=True, description="Whether to drive back to the starting point at the end")
+    destination_days: Optional[list[Optional[int]]] = Field(
+        default=None, description="Days to spend at each destination, in the same order; None means decide for me"
+    )

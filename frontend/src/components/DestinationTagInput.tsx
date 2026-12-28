@@ -5,6 +5,7 @@ export interface DestinationTag {
   id: string;
   label: string;
   place_id?: string;
+  days?: number; // days to spend here; unset = share evenly
 }
 
 interface DestinationTagInputProps {

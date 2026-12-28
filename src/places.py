@@ -1,6 +1,8 @@
 """Real attractions, with ratings, from Google Places."""
 import asyncio
 import logging
+import re
+from collections import Counter
 
 import googlemaps
 
@@ -10,14 +12,31 @@ SEARCHES = ("top tourist attractions in {stop}", "museums and parks in {stop}")
 EVENING_SEARCH = "evening entertainment and viewpoints in {stop}"
 FAMILY_EVENING_SEARCH = "family friendly evening activities and shows in {stop}"
 
+NOT_ATTRACTIONS = {"lodging"}
+NOT_FOR_FAMILIES = {"bar", "night_club", "casino", "liquor_store"}
+ADULT_NAME = re.compile(r"\b(erotic|sex|strip club|burlesque|gentlemen'?s club)\b", re.IGNORECASE)
 
-async def _search(gmaps: googlemaps.Client, query: str) -> list[dict]:
+# A stop such as a hotel has few attractions of its own, so look around it as well.
+FEW_PLACES = 20
+NEARBY_RADIUS_METERS = 25_000
+
+
+async def _search(gmaps: googlemaps.Client, query: str, **area) -> list[dict]:
     try:
-        response = await asyncio.to_thread(gmaps.places, query=query)
+        response = await asyncio.to_thread(gmaps.places, query=query, **area)
         return response.get("results", [])
     except Exception:
         logger.exception("Places search for attractions failed")
         return []
+
+
+def _is_suitable(place: dict, traveler_type: str) -> bool:
+    types = set(place.get("types", []))
+    if types & NOT_ATTRACTIONS:
+        return False
+    if traveler_type != "family":
+        return True
+    return not types & NOT_FOR_FAMILIES and not ADULT_NAME.search(place["name"])
 
 
 async def find_attractions(
@@ -34,12 +53,15 @@ async def find_attractions(
 
     places: dict[str, dict] = {}
     seen: set[str] = set()
-    for (stop, _), found in zip(searches, results):
+
+    def add(stop: str, found: list[dict]) -> None:
         for place in found:
             place_id = place.get("place_id")
             if not place_id or not place.get("name") or place_id in seen:
                 continue
             if place.get("business_status", "OPERATIONAL") != "OPERATIONAL":
+                continue
+            if not _is_suitable(place, traveler_type):
                 continue
             seen.add(place_id)
             places[f"P{len(places) + 1}"] = {
@@ -50,13 +72,35 @@ async def find_attractions(
                 "review_count": place.get("user_ratings_total") or 0,
                 "types": place.get("types", [])[:3],
             }
+
+    centers: dict[str, dict] = {}
+    for (stop, _), found in zip(searches, results):
+        add(stop, found)
+        for place in found[:1]:
+            centers.setdefault(stop, place.get("geometry", {}).get("location"))
+
+    counts = Counter(place["stop"] for place in places.values())
+    nearby = [
+        (stop, search.replace(" in {stop}", ""), center)
+        for stop, center in centers.items()
+        if center and counts[stop] < FEW_PLACES
+        for search in (*SEARCHES, evening)
+    ]
+    more = await asyncio.gather(
+        *(
+            _search(gmaps, query, location=(center["lat"], center["lng"]), radius=NEARBY_RADIUS_METERS)
+            for _, query, center in nearby
+        )
+    )
+    for (stop, _, _), found in zip(nearby, more):
+        add(stop, found)
     return places
 
 
 def describe_attractions(places: dict[str, dict]) -> str:
     lines: list[str] = []
     stop = None
-    for ref, place in places.items():
+    for ref, place in sorted(places.items(), key=lambda item: item[1]["stop"]):
         if place["stop"] != stop:
             stop = place["stop"]
             lines.append(f"{stop}:")

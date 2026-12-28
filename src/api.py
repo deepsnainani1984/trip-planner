@@ -92,6 +92,7 @@ class TripRequestBody(BaseModel):
     budget_max_per_night: Optional[int] = None
     dietary_preferences: list[str] = []
     return_to_start: bool = True
+    destination_days: Optional[list[Optional[int]]] = None
 
 
 # ─── Legacy HTML fallback ────────────────────────────────────────────────────

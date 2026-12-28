@@ -27,7 +27,13 @@ async def generate_json(
             data = json.loads(response.text or "")
         except json.JSONDecodeError:
             data = None
+        # Gemini sometimes wraps the object in a one-item list.
+        if isinstance(data, list) and len(data) == 1:
+            data = data[0]
         if isinstance(data, dict) and data.get(required_key):
             return data
-        logger.warning("Unusable JSON from Gemini (attempt %d/%d)", attempt, MAX_ATTEMPTS)
+        logger.warning(
+            "Unusable reply from Gemini for %s (attempt %d/%d): got %s",
+            required_key, attempt, MAX_ATTEMPTS, list(data) if isinstance(data, dict) else type(data).__name__,
+        )
     raise ValueError(f"Gemini returned no usable '{required_key}' data")
