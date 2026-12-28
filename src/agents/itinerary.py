@@ -1,7 +1,9 @@
 import asyncio
-from google import genai
-import googlemaps
 
+import httpx
+from google import genai
+
+from ..routes import apply_legs, format_distance, format_duration, get_leg
 from .llm import generate_json
 
 SYSTEM_PROMPT = """You are an expert travel route planner. Given real driving route data from Google Maps,
@@ -9,28 +11,7 @@ create optimized day-by-day itineraries with specific activities and alternative
 Always return valid JSON only, no markdown, no explanation outside the JSON."""
 
 
-async def _get_route_segment(gmaps: googlemaps.Client, origin: str, destination: str) -> dict:
-    """Get driving directions between two stops."""
-    try:
-        result = await asyncio.to_thread(
-            gmaps.directions, origin, destination, mode="driving"
-        )
-        if result:
-            leg = result[0]["legs"][0]
-            return {
-                "origin": origin,
-                "destination": destination,
-                "distance": leg["distance"]["text"],
-                "duration": leg["duration"]["text"],
-                "distance_km": round(leg["distance"]["value"] / 1000, 1),
-            }
-    except Exception:
-        pass
-    return {"origin": origin, "destination": destination, "distance": "N/A", "duration": "N/A", "distance_km": None}
-
-
 async def plan_itinerary(
-    gmaps: googlemaps.Client,
     client: genai.Client,
     starting_point: str,
     destinations: list[str],
@@ -41,20 +22,28 @@ async def plan_itinerary(
 ) -> dict:
     all_stops = [starting_point] + destinations
 
-    segment_tasks = [
-        _get_route_segment(gmaps, all_stops[i], all_stops[i + 1])
-        for i in range(len(all_stops) - 1)
-    ]
-    segments = await asyncio.gather(*segment_tasks)
+    async with httpx.AsyncClient(timeout=10) as http:
+        legs = await asyncio.gather(
+            *(get_leg(http, a, b) for a, b in zip(all_stops, all_stops[1:]))
+        )
 
     route_info = "\n".join(
-        f"  {s['origin']} → {s['destination']}: {s['distance']}, {s['duration']} drive"
-        for s in segments
+        f"  Leg {n}: {leg['origin']} → {leg['destination']}: "
+        + (
+            "drive time unavailable"
+            if leg["minutes"] is None
+            else f"{format_distance(leg['km'])}, {format_duration(leg['minutes'])} drive"
+        )
+        for n, leg in enumerate(legs, 1)
     )
 
     prompt = f"""Using the real Google Maps route data below, plan an optimized day-by-day itinerary.
 For each day provide a PRIMARY activity and 2 ALTERNATIVE activities so travelers can choose.
 Each activity should include realistic ratings, duration, and distance.
+Visit the stops in the order of the legs below. In "drive_legs", list the leg numbers driven that day
+([] if none). Every leg must appear on exactly one day.
+Leave time for each drive when choosing that day's activities.
+Do not state drive times or distances between stops in any text; they are added separately.
 
 REAL ROUTE DATA:
 {route_info}
@@ -68,15 +57,12 @@ TRIP DETAILS:
 Return ONLY a JSON object matching this EXACT schema:
 {{
     "route_summary": "Brief overview",
-    "total_distance": "Sum of all segments",
     "days": [
         {{
             "day": 1,
             "date": "YYYY-MM-DD",
             "location": "City/Region name",
-            "drive_from": "Previous stop or null",
-            "drive_distance": "e.g. 45 miles or null",
-            "drive_time": "e.g. 1h 20min or null",
+            "drive_legs": [1],
             "slots": [
                 {{
                     "slot_id": "day1-slot1",
@@ -119,4 +105,6 @@ Return ONLY a JSON object matching this EXACT schema:
     ]
 }}"""
 
-    return await generate_json(client, SYSTEM_PROMPT, prompt, required_key="days")
+    itinerary = await generate_json(client, SYSTEM_PROMPT, prompt, required_key="days")
+    apply_legs(itinerary, legs)
+    return itinerary

@@ -58,6 +58,7 @@ export interface ItineraryDay {
   drive_from: string | null;
   drive_distance: string | null;
   drive_time: string | null;
+  drive_warning?: string | null;
   slots: DaySlot[];
 }
 
@@ -354,7 +355,11 @@ export function DraggableItinerary({
         {day.drive_from && (
           <div className="flex items-center gap-2 mt-2 text-xs text-gray-500 bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-lg">
             <Car size={12} className="text-amber-500" />
-            Drive from {day.drive_from}: {day.drive_distance} · {day.drive_time}
+            <span>
+              Drive from {day.drive_from}
+              {day.drive_time && `: ${day.drive_distance} · ${day.drive_time}`}
+              {day.drive_warning && <span className="block font-medium text-amber-700">{day.drive_warning}</span>}
+            </span>
           </div>
         )}
       </div>

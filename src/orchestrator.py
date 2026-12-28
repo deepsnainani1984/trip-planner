@@ -58,7 +58,7 @@ async def run_orchestrator_stream(request: TripRequest) -> AsyncGenerator[dict, 
     try:
         results = await asyncio.gather(
             plan_itinerary(
-                gmaps, client,
+                client,
                 starting_point=request.starting_point,
                 destinations=request.destinations,
                 start_date=request.start_date,
@@ -141,6 +141,9 @@ DATA:
 
 Present a day-by-day itinerary using the real route and directions data above.
 Include drive times, distances between stops, and suggested activities at each destination.
+Copy drive times and distances exactly, and include any drive_warning. Never estimate them.
+If drive_from is null there is no drive that day: leave out drive details entirely.
+If drive_from is set but drive_time is null, say the drive time is unavailable.
 Use markdown with ## Day headings and bullet points.""",
         ),
         (
